@@ -1,64 +1,118 @@
-/* The dog's form, on the search screen and on the edit page: the photo in its frame on the left,
-   the fields on the right under ruled headings, and the results below. On a narrow screen it is
-   one column, the photo first. Tokens come from styles.css, the controls from controls.css. */
+/* The dog's form, on the search screen and on the edit page: the photo's scope on the left, the
+   fields on the right in numbered glass panels, and the results below. On a narrow screen it is
+   one column, the scope first. Tokens come from styles.css, the controls from controls.css. */
 
 .dog-form {
   display: grid;
   gap: var(--space-5);
+  counter-reset: group;
 }
 
 .composer {
   display: grid;
-  gap: var(--space-8) var(--space-10);
+  gap: var(--space-8);
   align-items: start;
 }
 
 .composer__fields {
   display: grid;
-  gap: var(--space-10);
+  gap: var(--space-6);
   min-width: 0;
 }
 
-@media (min-width: 46rem) {
-  .composer {
-    grid-template-columns: minmax(15rem, 5fr) minmax(0, 8fr);
-  }
-
-  /* The photo stays in view while the fields beside it are filled in. */
-  .composer > .photo-drop-wrap,
-  .composer > .composer__photos {
-    position: sticky;
-    top: var(--space-6);
-  }
-}
-
-/* A group of fields: an ink rule, its heading under it, then the fields. */
+/* A group of fields: a panel of glass with two corners cut and a lit bracket at its head, its
+   number and name along the top, then the fields. The glass is drawn behind the panel, not by
+   clipping it, so a calendar or a list can open past its edge. */
 
 .group {
+  position: relative;
+  isolation: isolate;
   display: grid;
   gap: var(--space-5);
   align-content: start;
   min-width: 0;
   margin: 0;
-  padding: var(--space-4) 0 0;
+  padding: var(--space-5) var(--space-5) var(--space-6);
   border: 0;
-  border-top: var(--line-ink) solid var(--ink);
+  counter-increment: group;
 }
 
-/* A legend sits on the border by default; floated, it becomes the group's heading under it. */
+.group::before {
+  --cut: 18px;
+  --edge: var(--line);
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    var(--stroke-tr),
+    var(--stroke-bl),
+    linear-gradient(var(--cyan), var(--cyan)) top left / 2.5rem 2px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top left / 2px 2.5rem no-repeat,
+    linear-gradient(to bottom, rgb(61 155 255 / 9%), transparent 7rem),
+    var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: var(--clip-tr-bl);
+  backdrop-filter: blur(10px) saturate(140%);
+  pointer-events: none;
+  transition: --edge var(--quick) ease;
+}
+
+/* The panel in use is lit, and stands over the ones after it, so what it opens covers them. */
+.group:focus-within {
+  z-index: 2;
+}
+
+.group:focus-within::before {
+  --edge: var(--line-strong);
+}
+
+/* A legend sits on the border by default; floated, it becomes the panel's heading inside it. */
 .group > legend {
   float: left;
   width: 100%;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 0 var(--space-3);
+  border-bottom: 1px solid var(--line-soft);
   font-family: var(--font-display);
-  font-size: var(--size-h2);
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  letter-spacing: 0.2em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+/* The panel's number. It is decoration, so it is kept out of the group's name. */
+.group > legend::before {
+  content: counter(group, decimal-leading-zero) / "";
+  flex: none;
+  padding: 0.15em 0.55em 0.1em;
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
 }
 
 .group > legend + * {
   clear: both;
+}
+
+@media (min-width: 46rem) {
+  .composer {
+    grid-template-columns: minmax(15rem, 5fr) minmax(0, 8fr);
+    gap: var(--space-8);
+  }
+
+  /* The photo stays in view, under the header, while the fields beside it are filled in. */
+  .composer > .photo-drop-wrap,
+  .composer > .composer__photos {
+    position: sticky;
+    top: calc(var(--header) + var(--space-5));
+  }
 }
 
 .field-row--wide {
@@ -72,20 +126,23 @@
 
 /* What is wrong, said once at the top, each line a way to the field. */
 .problems {
-  max-width: 46rem;
+  max-width: 48rem;
   padding: var(--space-4) var(--space-5);
-  border-left: 4px solid var(--danger);
+  border-left: 3px solid var(--danger);
   background: var(--danger-soft);
+  box-shadow: inset 0 0 0 1px rgb(255 97 119 / 25%);
 }
 
 .problems:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--mark);
+  outline: 2px solid var(--danger);
+  outline-offset: 3px;
 }
 
 .problems h2 {
-  font-size: var(--size-h3);
   margin-bottom: var(--space-2);
+  color: #ffe3e7;
+  font-size: 1rem;
+  letter-spacing: 0.16em;
 }
 
 .problems ul {
@@ -97,60 +154,175 @@
   font-weight: 600;
 }
 
-/* The photo's frame. Empty, it is a white mount with four ink corners, and the whole of it
-   opens the picker; holding a photo, it shows it whole-width with its two actions under it. */
+.problems li::marker {
+  color: var(--danger);
+}
+
+.problems a {
+  color: #ffd0d6;
+  text-decoration-color: var(--danger-line);
+}
+
+/* The photo's scope. Empty, it is a radar: rings, a cross, a beam going round and two returns,
+   and the whole of it opens the picker. Holding a photo, it shows it between four lit corners,
+   with its two actions under it. The photo itself is never tinted: its colours are evidence. */
 
 .photo-drop-wrap {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
 }
 
+.photo-drop-wrap .field__hint,
+.photo-drop-wrap .field__problem {
+  margin: 0;
+}
+
 .photo-drop {
-  --corner: 1.75rem;
-  --stroke: 2.5px;
+  /* Where the scope's centre is, and how wide it is, as shares of the frame. */
+  --scope-x: 50%;
+  --scope-y: 40%;
+  --scope: 70%;
   position: relative;
   display: grid;
-  background:
-    linear-gradient(var(--ink), var(--ink)) top left / var(--corner) var(--stroke) no-repeat,
-    linear-gradient(var(--ink), var(--ink)) top left / var(--stroke) var(--corner) no-repeat,
-    linear-gradient(var(--ink), var(--ink)) top right / var(--corner) var(--stroke) no-repeat,
-    linear-gradient(var(--ink), var(--ink)) top right / var(--stroke) var(--corner) no-repeat,
-    linear-gradient(var(--ink), var(--ink)) bottom left / var(--corner) var(--stroke) no-repeat,
-    linear-gradient(var(--ink), var(--ink)) bottom left / var(--stroke) var(--corner) no-repeat,
-    linear-gradient(var(--ink), var(--ink)) bottom right / var(--corner) var(--stroke) no-repeat,
-    linear-gradient(var(--ink), var(--ink)) bottom right / var(--stroke) var(--corner) no-repeat,
-    var(--well);
-  transition: background-color var(--quick) ease;
 }
 
 .photo-drop:not(.photo-drop--has) {
+  --cut: 22px;
+  --edge: var(--line-strong);
+  --fill: rgb(4 13 32 / 58%);
   aspect-ratio: 4 / 5;
-  max-height: 30rem;
+  max-height: 32rem;
   width: 100%;
+  overflow: hidden;
+  background:
+    var(--stroke-tl),
+    var(--stroke-br),
+    linear-gradient(var(--cyan), var(--cyan)) top right / 2rem 2px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top right / 2px 2rem no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) bottom left / 2rem 2px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) bottom left / 2px 2rem no-repeat,
+    linear-gradient(rgb(92 160 255 / 7%) 1px, transparent 1px) center / 24px 24px,
+    linear-gradient(90deg, rgb(92 160 255 / 7%) 1px, transparent 1px) center / 24px 24px,
+    var(--fill);
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    inset 0 0 48px rgb(30 110 255 / 22%);
+  clip-path: var(--clip-tl-br);
+  backdrop-filter: blur(8px);
+  transition:
+    --edge var(--quick) ease,
+    --fill var(--quick) ease;
+}
+
+/* The rings and the cross. */
+.photo-drop:not(.photo-drop--has)::before {
+  content: "";
+  position: absolute;
+  left: var(--scope-x);
+  top: var(--scope-y);
+  width: var(--scope);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--line-strong), var(--line-strong)) center / 100% 1px no-repeat,
+    linear-gradient(var(--line-strong), var(--line-strong)) center / 1px 100% no-repeat,
+    repeating-radial-gradient(
+      circle closest-side at center,
+      transparent 0 calc(25% - 1px),
+      rgb(104 190 255 / 50%) calc(25% - 1px) 25%
+    ),
+    radial-gradient(circle closest-side, rgb(30 110 255 / 30%), rgb(8 30 80 / 12%) 75%);
+  box-shadow:
+    0 0 0 1px var(--line-strong),
+    0 0 34px rgb(30 110 255 / 40%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* The beam, going round. */
+.photo-drop:not(.photo-drop--has)::after {
+  content: "";
+  position: absolute;
+  left: var(--scope-x);
+  top: var(--scope-y);
+  width: var(--scope);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 68%, rgb(98 220 255 / 4%) 70%, rgb(98 220 255 / 60%) 100%);
+  transform: translate(-50%, -50%);
+  animation: scope-sweep 4.5s linear infinite var(--motion);
+  pointer-events: none;
+}
+
+@keyframes scope-sweep {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/* Two returns on the scope, which fade and come back. */
+.photo-drop:not(.photo-drop--has) .photo-drop__bar::before,
+.photo-drop:not(.photo-drop--has) .photo-drop__bar::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lit);
+  box-shadow: 0 0 10px 2px var(--cyan);
+  animation: scope-return 4.5s ease-out infinite var(--motion);
+  pointer-events: none;
+}
+
+.photo-drop:not(.photo-drop--has) .photo-drop__bar::before {
+  left: calc(var(--scope-x) + var(--scope) * 0.26);
+  top: calc(var(--scope-y) - 9%);
+  animation-delay: -3.9s;
+}
+
+.photo-drop:not(.photo-drop--has) .photo-drop__bar::after {
+  left: calc(var(--scope-x) - var(--scope) * 0.3);
+  top: calc(var(--scope-y) + 12%);
+  animation-delay: -1.5s;
+}
+
+@keyframes scope-return {
+  0% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    opacity: 0.12;
+  }
 }
 
 .photo-drop:not(.photo-drop--has):hover {
-  background-color: var(--mark-soft);
+  --edge: var(--cyan);
+  --fill: rgb(8 26 62 / 66%);
 }
 
 .photo-drop--over,
 .photo-drop--over:not(.photo-drop--has):hover {
-  --corner: 100%;
-  background-color: var(--mark);
+  --edge: var(--lit);
+  --fill: rgb(20 80 200 / 45%);
 }
 
 /* The label fills the whole frame while it is empty, so a click anywhere opens the picker. */
 .photo-drop:not(.photo-drop--has) .photo-drop__target {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: grid;
-  place-content: center;
+  align-content: end;
   justify-items: center;
-  gap: var(--space-2);
-  padding: var(--space-6);
+  gap: var(--space-1);
+  padding: var(--space-6) var(--space-5) var(--space-8);
   text-align: center;
-  cursor: pointer;
+  cursor: crosshair;
 }
 
 /* The file input stays in the page and focusable; only its looks are replaced. */
@@ -167,47 +339,67 @@
   border: 0;
 }
 
+/* Drawn inside the frame, which is clipped to its cut corners. */
 .photo-drop__target:has(.photo-drop__input:focus-visible) {
-  outline: 2.5px solid var(--ink);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 3px var(--mark);
+  outline: 2px solid var(--cyan);
+  outline-offset: -10px;
 }
 
+/* The mark at the scope's centre. */
 .photo-drop:not(.photo-drop--has) .photo-drop__target .icon {
+  position: absolute;
+  left: var(--scope-x);
+  top: var(--scope-y);
   box-sizing: content-box;
   padding: var(--space-3);
-  margin-bottom: var(--space-2);
-  border: var(--line-ink) solid var(--ink);
   border-radius: 50%;
-  background: var(--mark);
+  background: rgb(2 8 20 / 88%);
+  box-shadow:
+    0 0 0 1px var(--cyan),
+    0 0 18px var(--glow);
+  color: var(--cyan);
+  transform: translate(-50%, -50%);
+  transition:
+    transform var(--quick) ease,
+    box-shadow var(--quick) ease;
+}
+
+.photo-drop:not(.photo-drop--has):hover .photo-drop__target .icon {
+  box-shadow:
+    0 0 0 1px var(--lit),
+    0 0 30px var(--cyan);
+  transform: translate(-50%, -50%) scale(1.1);
 }
 
 .photo-drop__title {
   font-family: var(--font-display);
-  font-size: var(--size-h2);
+  font-size: 1.125rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
+  letter-spacing: 0.2em;
+  line-height: 1.2;
+  text-shadow: 0 0 16px var(--glow);
+  text-transform: uppercase;
 }
 
 .photo-drop__sub {
-  max-width: 13rem;
-  color: var(--ink-soft);
-  line-height: 1.4;
+  max-width: 17rem;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  line-height: 1.5;
+  text-transform: uppercase;
 }
 
 /* Holding a photo */
 
-.photo-drop--has {
-  background: none;
-}
-
 .photo-drop__preview {
+  --cut: 22px;
+  --edge: var(--line-strong);
   position: relative;
   overflow: hidden;
-  border: var(--line-ink) solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--wash);
+  background: var(--deep);
+  clip-path: var(--clip-tl-br);
 }
 
 .photo-drop__preview img,
@@ -216,50 +408,90 @@
   place-items: center;
   width: 100%;
   aspect-ratio: 4 / 5;
-  max-height: 30rem;
+  max-height: 32rem;
   object-fit: cover;
-  color: var(--ink-soft);
+  color: var(--text-soft);
+}
+
+/* The frame over the photo: its edge, and a lit corner at the two that are not cut. */
+.photo-drop__preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    var(--stroke-tl),
+    var(--stroke-br),
+    linear-gradient(var(--cyan), var(--cyan)) top right / 2.5rem 3px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top right / 3px 2.5rem no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) bottom left / 2.5rem 3px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) bottom left / 3px 2.5rem no-repeat;
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    inset 0 0 0 2px rgb(2 5 11 / 35%);
+  pointer-events: none;
 }
 
 .photo-drop__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-4);
-  margin: var(--space-2) 0 0 calc(var(--space-1) * -1);
+  gap: var(--space-1) var(--space-3);
 }
 
+.photo-drop--has .photo-drop__bar {
+  margin-top: var(--space-2);
+}
+
+/* "Replace the photo" is a word in brackets, like the "Remove" beside it. */
 .photo-drop.photo-drop--has .photo-drop__target {
   display: inline-flex;
   align-items: center;
+  gap: 0.4em;
   min-height: 2.25rem;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius);
+  padding: 0 0.35em;
+  color: var(--cyan);
   cursor: pointer;
+  transition:
+    color var(--quick) ease,
+    background-color var(--quick) ease;
 }
 
-.photo-drop--has .photo-drop__target:hover {
-  background: var(--mark);
+.photo-drop.photo-drop--has .photo-drop__target::before {
+  content: "[" / "";
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.photo-drop.photo-drop--has .photo-drop__target::after {
+  content: "]" / "";
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.photo-drop.photo-drop--has .photo-drop__target:hover {
+  background: var(--tint);
+  color: var(--lit);
 }
 
 .photo-drop--has .photo-drop__title {
-  font-family: var(--font-text);
-  font-size: var(--size-small);
-  letter-spacing: 0;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-shadow: none;
 }
 
-/* While the photo is read, a band of the marker moves down it. Still, when motion is not wanted. */
+/* While the photo is read, a band of light moves down it. Still, when motion is not wanted. */
 .photo-drop__scan {
   position: absolute;
   left: 0;
   right: 0;
   top: 0;
   height: 22%;
-  background: linear-gradient(to bottom, transparent, rgb(255 216 61 / 55%));
-  border-bottom: 2px solid var(--mark);
+  border-bottom: 2px solid var(--cyan);
+  background: linear-gradient(to bottom, transparent, rgb(98 220 255 / 45%));
+  box-shadow: 0 6px 24px rgb(98 220 255 / 60%);
   animation: photo-scan 1.5s ease-in-out infinite alternate;
 }
 
@@ -272,11 +504,13 @@
   }
 }
 
+/* What the read found, said like a line on a terminal. */
 .read-note {
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  border-left: 4px solid var(--ink);
-  background: var(--well);
+  border-left: 2px solid var(--cyan);
+  background: var(--tint);
+  color: var(--lit);
   font-size: var(--size-small);
   font-weight: 600;
   line-height: 1.45;
@@ -320,9 +554,8 @@
   position: relative;
   aspect-ratio: 1;
   overflow: hidden;
-  border: var(--line-ink) solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--wash);
+  background: var(--slot);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .photos__item img {
@@ -330,6 +563,20 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* The tile's edge, over its photo. */
+.photos__item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(var(--cyan), var(--cyan)) top left / 0.875rem 2px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top left / 2px 0.875rem no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) bottom right / 0.875rem 2px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) bottom right / 2px 0.875rem no-repeat;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  pointer-events: none;
 }
 
 .photos__item > span:not(.photos__state) {
@@ -347,19 +594,19 @@
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 0.15em var(--space-2);
-  background: var(--mark);
-  border-top: var(--line-ink) solid var(--ink);
-  font-family: var(--font-label);
-  font-stretch: 88%;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  padding: 0.2em var(--space-2) 0.15em;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .photos__remove {
   position: absolute;
+  z-index: 1;
   top: var(--space-1);
   right: var(--space-1);
   display: grid;
@@ -367,20 +614,32 @@
   width: 1.75rem;
   height: 1.75rem;
   padding: 0;
-  border: var(--line-ink) solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--well);
-  color: var(--ink);
+  border: 0;
+  background: rgb(2 8 20 / 82%);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--cyan);
   cursor: pointer;
+  transition:
+    background-color var(--quick) ease,
+    color var(--quick) ease;
 }
 
 .photos__remove:hover {
-  background: var(--mark);
+  background: var(--danger);
+  box-shadow: 0 0 12px rgb(255 70 100 / 60%);
+  color: #fff;
 }
 
 .photos__item--add {
-  border-style: dashed;
-  background: var(--well);
+  background: rgb(61 155 255 / 6%);
+  box-shadow: none;
+  transition: background-color var(--quick) ease;
+}
+
+.photos__item--add::after {
+  border: 1px dashed var(--line-strong);
+  background: none;
+  box-shadow: none;
 }
 
 .photos__add {
@@ -390,20 +649,23 @@
   gap: var(--space-1);
   height: 100%;
   padding: var(--space-2);
-  font-size: var(--size-small);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
   font-weight: 600;
+  letter-spacing: 0.12em;
   text-align: center;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
 .photos__add:has(.photos__input:focus-visible) {
-  outline: 2.5px solid var(--ink);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 3px var(--mark);
+  outline: 2px solid var(--cyan);
+  outline-offset: -4px;
 }
 
 .photos__item--add:hover {
-  background: var(--mark-soft);
+  background: rgb(61 155 255 / 20%);
 }
 
 /* The buttons under the form, and the results under them */
@@ -413,13 +675,27 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3) var(--space-4);
+  padding-top: var(--space-2);
 }
 
+/* The results open under a lit rule. */
 .results {
+  position: relative;
   margin-top: var(--space-12);
   padding-top: var(--space-8);
-  border-top: 3px double var(--ink);
-  scroll-margin-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  scroll-margin-top: calc(var(--header) + var(--space-4));
+}
+
+.results::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 6rem;
+  height: 3px;
+  background: var(--cyan);
+  box-shadow: 0 0 14px var(--glow);
 }
 
 .results[hidden] {
@@ -428,17 +704,39 @@
 
 .results:focus {
   outline: none;
-  box-shadow: none;
 }
 
 @media (max-width: 46rem) {
+  /* A wide, short frame: the scope on the left, the words beside it. */
+  .photo-drop {
+    --scope-x: 27%;
+    --scope-y: 50%;
+    --scope: 42%;
+  }
+
   .photo-drop:not(.photo-drop--has) {
     aspect-ratio: 16 / 10;
+  }
+
+  .photo-drop:not(.photo-drop--has) .photo-drop__target {
+    align-content: center;
+    justify-items: start;
+    padding: var(--space-4) var(--space-4) var(--space-4) 54%;
+    text-align: left;
+  }
+
+  .photo-drop__title {
+    font-size: 1rem;
+    letter-spacing: 0.14em;
   }
 
   .photo-drop__preview img,
   .photo-drop__no-preview {
     aspect-ratio: 4 / 3;
+  }
+
+  .group {
+    padding: var(--space-4) var(--space-4) var(--space-5);
   }
 }
 
@@ -453,7 +751,7 @@
     animation: none;
     height: 100%;
     border-bottom: 0;
-    background: rgb(255 216 61 / 30%);
+    background: rgb(98 220 255 / 25%);
   }
 
   .read-note--busy::before {

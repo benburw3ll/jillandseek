@@ -123,7 +123,7 @@ export function Listings() {
   const filtered = search !== ''
   return (
     <>
-      <h1>Listings</h1>
+      <h1 data-kicker="All sources">Listings</h1>
       {/* A choice, a day and the switch filter at once; the typed fields wait for Apply or Enter. */}
       <form className="filters" onSubmit={onSubmit} aria-label="Filter the listings">
         <Choice

@@ -79,7 +79,7 @@ export function LostPosts() {
 
   return (
     <>
-      <h1>Lost posts</h1>
+      <h1 data-kicker="Cross-check">Lost posts</h1>
       <p className="lead">
         By itself, after each sweep, Jill and Seek searches every lost-dog post it holds against its other listings. The
         likely pairs show here, best first.

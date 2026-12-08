@@ -1,46 +1,82 @@
-/* The controls: every field, choice and picker the site has, all in one skin. Each is a white
-   well with an ink edge; the marker shows what is chosen and where the keyboard is. None is left
-   looking like the browser's own, and each keeps its label, its keys and a drawn focus. */
+/* The controls: every field, choice and picker the site has, all in one skin. A field is a slot
+   of dark glass with a lit bar down its left side and one corner cut, and its label is a tab
+   standing on it; the tab lights when the keyboard is inside. None is left looking like the
+   browser's own, and each keeps its label, its keys and a drawn focus. */
 
 .icon {
   flex: none;
   display: block;
 }
 
-/* A field: its label, the control, then what to know and what is wrong. */
+/* A field: its tab, the slot, then what to know and what is wrong. */
 
 .field {
   display: grid;
-  gap: var(--space-2);
   align-content: start;
   min-width: 0;
 }
 
-.field label,
+/* The tab: the label, standing on the slot's top edge with its own corner cut. */
+.field > label,
+.field__head > label,
 .field__label {
-  font-size: 0.9375rem;
+  --cut: 8px;
+  --edge: var(--line);
+  --fill: var(--tint);
+  justify-self: start;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.6em;
+  min-height: 1.5rem;
+  padding: 0.2rem 1.1rem 0.15rem 0.75rem;
+  background: var(--stroke-tr), var(--fill);
+  box-shadow:
+    inset 1px 0 0 var(--edge),
+    inset -1px 0 0 var(--edge),
+    inset 0 1px 0 var(--edge);
+  clip-path: var(--clip-tr);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
   font-weight: 600;
-  line-height: 1.3;
+  letter-spacing: 0.16em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  transition:
+    --edge var(--quick) ease,
+    --fill var(--quick) ease,
+    color var(--quick) ease;
+}
+
+.field:focus-within > label,
+.field:focus-within > .field__head > label,
+.field:focus-within > .field__head > .field__label {
+  --edge: var(--cyan);
+  --fill: var(--cyan);
+  color: var(--ink);
 }
 
 .field__optional {
-  color: var(--ink-soft);
   font-weight: 400;
+  letter-spacing: 0.1em;
+  opacity: 0.75;
 }
 
 .field__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
 }
 
 .field__hint,
 .field__problem {
-  margin: 0;
-  font-size: var(--size-small);
+  margin: var(--space-2) 0 0;
+  color: var(--text-soft);
+  font-size: 0.8125rem;
   line-height: 1.45;
-  color: var(--ink-soft);
 }
 
 .field__problem {
@@ -54,22 +90,34 @@
   gap: var(--space-5) var(--space-4);
 }
 
-/* The well: a text field, a text area, and the buttons that stand in for a field. */
+/* The slot: a text field, a text area, and the button that stands in for a field. */
 
 .field input:not([type="radio"], [type="checkbox"], [type="file"]),
 .field textarea,
 .picker__button {
+  --cut: 12px;
+  --edge: var(--line);
+  --fill: var(--slot);
   width: 100%;
   min-height: var(--control);
-  padding: 0.5625rem var(--space-3);
-  border: var(--line-ink) solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--well);
-  color: var(--ink);
+  padding: 0.625rem var(--space-4) 0.625rem 1.05rem;
+  border: 0;
+  border-radius: 0;
+  background:
+    var(--stroke-br),
+    linear-gradient(var(--blue), var(--blue)) left / 2px 100% no-repeat,
+    var(--fill);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: var(--clip-br);
+  color: var(--text);
+  caret-color: var(--cyan);
   font: inherit;
   line-height: 1.4;
   appearance: none;
-  transition: box-shadow var(--quick) ease;
+  transition:
+    --edge var(--quick) ease,
+    --fill var(--quick) ease,
+    box-shadow var(--quick) ease;
 }
 
 .field textarea {
@@ -87,7 +135,7 @@
   }
 }
 
-/* Pickers: a field with the site's own list or calendar under it. The day's button is a well
+/* Pickers: a field with the site's own list or calendar under it. The day's button is a slot
    that reads like a field. */
 
 .picker {
@@ -98,9 +146,13 @@
 .picker__button {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   text-align: left;
   cursor: pointer;
+}
+
+.picker__button > .icon {
+  color: var(--cyan);
 }
 
 .picker__value {
@@ -118,75 +170,94 @@
 
 .picker__field > .icon {
   position: absolute;
-  left: var(--space-3);
+  z-index: 1;
+  left: 1.05rem;
   top: 50%;
+  color: var(--cyan);
   transform: translateY(-50%);
   pointer-events: none;
 }
 
 .field .picker__field > input {
-  padding-left: 2.625rem;
+  padding-left: 3rem;
 }
 
 .field input::placeholder,
 .field textarea::placeholder,
 .picker__button--empty .picker__value {
-  color: var(--ink-soft);
-  opacity: 0.8;
+  color: var(--text-dim);
+  opacity: 1;
 }
 
 .field input:not([type="radio"], [type="checkbox"], [type="file"]):hover,
 .field textarea:hover,
 .picker__button:hover {
-  box-shadow: 0 0 0 3px var(--wash);
+  --edge: var(--line-strong);
+  --fill: rgb(6 18 44 / 74%);
 }
 
-/* In a well the focus is the marker around it and the ink edge doubled. */
+/* In a slot the focus is its edge lit and a glow rising from its floor. */
 .field input:not([type="radio"], [type="checkbox"], [type="file"]):focus-visible,
 .field textarea:focus-visible,
 .picker__button:focus-visible,
 .picker__button[aria-expanded="true"] {
+  --edge: var(--cyan);
+  --fill: rgb(8 26 62 / 82%);
   outline: none;
   box-shadow:
-    inset 0 0 0 1.5px var(--ink),
-    0 0 0 3.5px var(--mark);
+    inset 0 0 0 1px var(--edge),
+    inset 0 0 0 2px rgb(98 220 255 / 28%),
+    inset 0 -16px 22px -16px rgb(98 220 255 / 55%);
 }
 
 .field input[aria-invalid="true"],
 .picker__button[data-invalid] {
-  border-color: var(--danger);
-  box-shadow: inset 0 0 0 1.5px var(--danger);
+  --edge: var(--danger);
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    inset 0 -16px 22px -16px rgb(255 70 100 / 45%);
 }
 
 /* A field the photo filled, until the owner changes it. */
 .from-photo {
   display: inline-flex;
   align-items: center;
-  gap: 0.4em;
-  padding: 0.1em 0.5em 0.05em;
-  background: var(--mark);
-  border-radius: var(--radius);
-  font-family: var(--font-label);
-  font-stretch: 88%;
-  font-size: 0.75rem;
+  gap: 0.5em;
+  margin-bottom: 0.3rem;
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   line-height: 1.4;
+  text-shadow: 0 0 10px var(--glow);
   text-transform: uppercase;
   white-space: nowrap;
 }
 
-/* What opens under a picker: the list or the calendar. */
+.from-photo::before {
+  content: "";
+  width: 0.45em;
+  height: 0.45em;
+  background: currentcolor;
+  box-shadow: 0 0 8px currentcolor;
+  transform: rotate(45deg);
+}
+
+/* What opens under a picker: the list or the calendar, on darker glass with a lit top edge. */
 
 .popover {
   position: absolute;
   z-index: 30;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   left: 0;
-  background: var(--well);
-  border: var(--line-ink) solid var(--ink);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-pop);
+  border-top: 2px solid var(--cyan);
+  background: var(--pop);
+  box-shadow:
+    0 0 0 1px var(--line-strong),
+    0 24px 60px rgb(0 0 0 / 70%),
+    0 0 40px rgb(30 110 255 / 28%);
+  backdrop-filter: blur(16px) saturate(160%);
   animation: popover-in var(--quick) ease-out;
 }
 
@@ -209,32 +280,38 @@
   max-height: 16.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .option {
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
+  border-left: 2px solid transparent;
+  color: var(--text-soft);
   cursor: pointer;
   font-variant-numeric: tabular-nums;
 }
 
 .option:hover {
-  background: var(--wash);
+  background: var(--tint);
+  color: var(--text);
 }
 
 .option--held {
+  color: var(--cyan);
   font-weight: 700;
 }
 
 .option--active,
 .option--active:hover {
-  background: var(--mark);
+  border-left-color: var(--cyan);
+  background: linear-gradient(90deg, rgb(61 155 255 / 40%), rgb(61 155 255 / 8%));
+  color: #fff;
 }
 
 /* The calendar */
 
 .calendar {
-  width: 19rem;
+  width: 19.5rem;
   max-width: calc(100vw - 2 * var(--gutter));
   padding: var(--space-3);
 }
@@ -244,14 +321,16 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 .calendar__month {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.1875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
 .calendar__turn {
@@ -261,10 +340,13 @@
   height: 2.25rem;
   padding: 0;
   border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--ink);
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--cyan);
   cursor: pointer;
+  transition:
+    background-color var(--quick) ease,
+    box-shadow var(--quick) ease;
 }
 
 .calendar__turn:disabled {
@@ -273,24 +355,25 @@
 }
 
 .calendar__turn:hover:not(:disabled) {
-  background: var(--mark);
+  background: rgb(61 155 255 / 30%);
+  box-shadow: inset 0 0 0 1px var(--cyan);
+  color: var(--lit);
 }
 
 .calendar__week,
 .calendar__days {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
+  gap: 3px;
 }
 
 .calendar__week {
   margin-bottom: var(--space-1);
-  color: var(--ink-soft);
-  font-family: var(--font-label);
-  font-stretch: 88%;
-  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-align: center;
   text-transform: uppercase;
 }
@@ -301,69 +384,78 @@
   display: grid;
   place-items: center;
   padding: 0;
-  border: var(--line-ink) solid transparent;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.9375rem;
+  border: 0;
+  background: rgb(61 155 255 / 5%);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: background-color var(--quick) ease;
 }
 
 .calendar__day:disabled {
-  color: var(--edge);
-  opacity: 0.55;
+  background: none;
+  color: var(--text-dim);
+  opacity: 0.45;
   cursor: default;
 }
 
-/* Today has a tick under its number; the chosen day is gone over with the marker. */
+/* Today has a lit bar under its number; the chosen day is lit whole. */
 .calendar__day[aria-current="date"]::after {
   content: "";
   position: absolute;
-  left: 30%;
-  right: 30%;
-  bottom: 0.3rem;
-  border-bottom: 2px solid var(--ink);
+  left: 28%;
+  right: 28%;
+  bottom: 0.25rem;
+  height: 2px;
+  background: currentcolor;
 }
 
 .calendar__day[aria-pressed="true"] {
-  background: var(--mark);
-  border-color: var(--ink);
+  background: linear-gradient(135deg, var(--blue), var(--cyan));
+  box-shadow: 0 0 14px var(--glow);
+  color: var(--ink);
   font-weight: 700;
 }
 
 .calendar__day:focus-visible {
-  outline: 2.5px solid var(--ink);
-  outline-offset: -1px;
-  box-shadow: none;
+  outline: 2px solid #fff;
+  outline-offset: -2px;
 }
 
-/* The chosen day keeps its marker under the pointer. */
+/* The chosen day stays lit under the pointer. */
 .calendar__day:hover:not(:disabled, [aria-pressed="true"]) {
-  background: var(--wash);
+  background: rgb(61 155 255 / 28%);
 }
 
 .calendar__foot {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+  gap: 0 var(--space-3);
   margin-top: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--hair);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--line-soft);
 }
 
-/* A short choice: the options side by side in one ruled row, the chosen one gone over with the
-   marker. They are real radio buttons: one Tab stop, and the arrow keys move through them. */
+/* A short choice: a slot holding a row of slanted keys, the chosen one lit. They are real radio
+   buttons: one Tab stop, and the arrow keys move through them. */
 
 .choice {
+  --cut: 12px;
+  --edge: var(--line);
+  --fill: var(--slot);
   display: flex;
   flex-wrap: wrap;
-  gap: var(--line-ink);
+  gap: 4px;
   max-width: 100%;
-  padding: var(--line-ink);
-  border-radius: var(--radius);
-  background: var(--ink);
+  padding: 5px 9px 5px 7px;
+  background:
+    var(--stroke-br),
+    linear-gradient(var(--blue), var(--blue)) left / 2px 100% no-repeat,
+    var(--fill);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: var(--clip-br);
 }
 
 .choice__option {
@@ -384,52 +476,90 @@
 }
 
 .choice__text {
-  display: grid;
-  place-items: center;
-  min-height: 2.625rem;
-  padding: 0 var(--space-4);
-  background: var(--well);
-  color: var(--ink);
-  font-size: 0.9375rem;
+  --slant: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  min-height: 2.25rem;
+  padding: 0 calc(var(--space-4) + var(--slant) / 2);
+  background: rgb(61 155 255 / 10%);
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+  color: var(--text-soft);
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
   font-weight: 500;
+  letter-spacing: 0.12em;
   line-height: 1.2;
+  text-transform: uppercase;
   white-space: nowrap;
-  transition: background-color var(--quick) ease;
+  transition:
+    background-color var(--quick) ease,
+    color var(--quick) ease;
+}
+
+/* Each key has a light, dark until the key is chosen. */
+.choice__text::before {
+  content: "";
+  flex: none;
+  width: 0.4rem;
+  height: 0.4rem;
+  background: rgb(92 160 255 / 40%);
+  transform: rotate(45deg);
 }
 
 .choice__option:hover .choice__text {
-  background: var(--mark-soft);
+  background: rgb(61 155 255 / 24%);
+  color: var(--text);
 }
 
 .choice__input:checked + .choice__text {
-  background: var(--mark);
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+  color: var(--ink);
   font-weight: 700;
 }
 
-.choice__input:focus-visible + .choice__text {
-  outline: 2.5px solid var(--ink);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--mark);
-  position: relative;
-  z-index: 1;
+.choice__input:checked + .choice__text::before {
+  background: var(--ink);
 }
 
-/* A choice's row is as wide as its options, not as wide as its column. */
+/* The key the keyboard is on squares up and takes a white edge, which shows on any fill. */
+.choice__input:focus-visible + .choice__text {
+  clip-path: none;
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+/* A choice's slot is as wide as its keys, not as wide as its column. */
 .field:has(> .choice) {
   justify-items: start;
 }
 
-/* The switch: on or off, a real checkbox underneath. */
+/* The switch: on or off, a real checkbox underneath. Off, the block rests dark at the left; on,
+   it is lit and at the right. */
 
 .switch {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
   min-height: var(--control);
-  font-size: 0.9375rem;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
   font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   cursor: pointer;
   user-select: none;
+}
+
+.switch:has(.switch__input:checked) {
+  color: var(--lit);
+}
+
+.switch:has(.switch__input:focus-visible) {
+  outline: 2px solid var(--cyan);
+  outline-offset: 4px;
 }
 
 .switch__input {
@@ -445,47 +575,72 @@
 }
 
 .switch__track {
+  --slant: 7px;
+  --edge: var(--line-strong);
+  --fill: var(--slot);
   flex: none;
   display: block;
-  width: 2.75rem;
+  width: 3.5rem;
   height: 1.5rem;
-  padding: 2px;
-  border: var(--line-ink) solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--well);
-  transition: background-color var(--quick) ease;
+  padding: 3px 9px;
+  /* The two slanted ends are drawn as strokes; the shadow draws the top and the foot. */
+  background:
+    linear-gradient(
+      to bottom right,
+      transparent calc(50% - 0.5px),
+      var(--edge) calc(50% - 0.5px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    )
+    left / var(--slant) 100% no-repeat,
+    linear-gradient(
+      to bottom right,
+      transparent calc(50% - 1px),
+      var(--edge) calc(50% - 1px) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    )
+    right / var(--slant) 100% no-repeat,
+    var(--fill);
+  box-shadow:
+    inset 0 1px 0 var(--edge),
+    inset 0 -1px 0 var(--edge);
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+  transition:
+    --edge var(--quick) ease,
+    --fill var(--quick) ease,
+    box-shadow var(--quick) ease;
 }
 
 .switch__thumb {
   display: block;
-  width: 1rem;
+  width: 1.25rem;
   height: 100%;
-  border-radius: 1px;
-  background: var(--ink);
-  transition: transform var(--quick) ease;
+  background: var(--text-dim);
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  transition:
+    transform var(--quick) ease,
+    background-color var(--quick) ease;
 }
 
 .switch__input:checked + .switch__track {
-  background: var(--mark);
+  --edge: var(--cyan);
+  --fill: rgb(61 155 255 / 34%);
+  box-shadow:
+    inset 0 1px 0 var(--edge),
+    inset 0 -1px 0 var(--edge),
+    inset 0 0 12px rgb(98 220 255 / 60%);
 }
 
 .switch__input:checked + .switch__track .switch__thumb {
-  transform: translateX(calc(2.75rem - 1rem - 4px - 2 * var(--line-ink)));
-}
-
-.switch__input:focus-visible + .switch__track {
-  outline: 2.5px solid var(--ink);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 3px var(--mark);
+  background: var(--cyan);
+  transform: translateX(calc(3.5rem - 1.25rem - 18px));
 }
 
 @media (max-width: 30rem) {
   .choice {
-    display: flex;
     width: 100%;
   }
 
   .choice__text {
-    padding: 0 var(--space-2);
+    padding: 0 var(--space-3);
   }
 }

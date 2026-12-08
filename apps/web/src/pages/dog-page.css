@@ -1,21 +1,32 @@
 /* The dog page (#20), and the same thing under the search. Tokens come from styles.css; the
    listing cards from sources-pages.css. */
 
+/* The dog: a glass strip with its photo, where it stands, and what can be done. */
 .dog-summary {
+  --cut: 16px;
+  --edge: var(--line);
+  --fill: var(--panel);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3) var(--space-6);
   margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-6) var(--space-4) var(--space-5);
+  background:
+    var(--stroke-br),
+    linear-gradient(var(--cyan), var(--cyan)) left / 2px 100% no-repeat,
+    var(--fill);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: var(--clip-br);
 }
 
 .dog-summary__photo {
+  --cut: 12px;
   flex: none;
   width: 6rem;
   height: 6rem;
   object-fit: cover;
-  border: var(--line-ink) solid var(--ink);
-  border-radius: var(--radius);
+  clip-path: var(--clip-tl-br);
 }
 
 .dog-summary__what {
@@ -37,7 +48,11 @@
 }
 
 .dog-summary__traits {
-  color: var(--ink-soft);
+  margin-top: var(--space-1);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
 }
 
 .dog-summary__actions {
@@ -54,8 +69,10 @@
   align-items: center;
   gap: var(--space-2) var(--space-4);
   margin: var(--space-4) 0 var(--space-2);
-  color: var(--ink-soft);
-  font-size: var(--size-small);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
 }
 
 .match__band {
@@ -66,62 +83,112 @@
   margin: 0;
 }
 
+/* A strong band glows. The glow is on the line it sits in, since the plate itself is clipped. */
+.match__band:has(.band--strong) {
+  filter: drop-shadow(0 0 8px rgb(98 220 255 / 55%));
+}
+
 /* A band is said in a word, and each is drawn its own way, so it never rests on colour alone:
-   strong is gone over with the marker, possible is ink-edged, weak is dashed and quiet. */
+   a plate with three bars of signal before the word. Strong is lit with all three, possible is
+   outlined with two, weak is dashed and dim with one. */
 .band {
-  display: inline-block;
-  padding: 0.1em 0.6em 0.05em;
-  border: var(--line-ink) solid var(--ink);
-  border-radius: var(--radius);
-  font-family: var(--font-label);
-  font-stretch: 88%;
-  font-size: 0.8125rem;
+  --cut: 6px;
+  --edge: var(--line-strong);
+  --bar-2: currentcolor;
+  --bar-3: currentcolor;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.25em 0.85em 0.2em 0.7em;
+  background: var(--stroke-tl), var(--stroke-br), var(--tint);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: var(--clip-tl-br);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  line-height: 1.4;
+  letter-spacing: 0.16em;
+  line-height: 1.5;
   text-transform: uppercase;
 }
 
+.band::before {
+  content: "";
+  flex: none;
+  width: 13px;
+  height: 11px;
+  background:
+    linear-gradient(currentcolor, currentcolor) 0 100% / 3px 40% no-repeat,
+    linear-gradient(var(--bar-2), var(--bar-2)) 5px 100% / 3px 70% no-repeat,
+    linear-gradient(var(--bar-3), var(--bar-3)) 10px 100% / 3px 100% no-repeat;
+}
+
 .band--strong {
-  background: var(--mark);
+  background: linear-gradient(90deg, var(--cyan), var(--lit));
+  box-shadow: none;
+  color: var(--ink);
 }
 
 .band--possible {
-  background: var(--well);
+  --bar-3: rgb(98 220 255 / 25%);
 }
 
 .band--weak {
-  border-style: dashed;
-  border-color: var(--edge);
-  color: var(--ink-soft);
+  --edge: var(--line);
+  --bar-2: rgb(123 147 184 / 30%);
+  --bar-3: rgb(123 147 184 / 30%);
+  background: var(--stroke-tl), var(--stroke-br), none;
+  color: var(--text-dim);
   font-weight: 600;
 }
 
 .match__new {
   display: inline-flex;
   align-items: center;
-  gap: 0.45em;
-  font-size: var(--size-small);
+  gap: 0.55em;
+  color: var(--lit);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
   font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .match__new::before {
   content: "";
-  width: 0.55em;
-  height: 0.55em;
+  width: 0.5em;
+  height: 0.5em;
   border-radius: 50%;
-  background: var(--mark);
-  box-shadow: 0 0 0 var(--line-ink) var(--ink);
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
+  animation: pulse 1.6s ease-in-out infinite var(--motion);
 }
 
-/* Why a listing is here: a short ruled list under its heading. */
+/* Why a listing is here: a short readout under its heading, each line with its own mark. */
 .match__reasons {
   list-style: none;
   margin: 0 0 var(--space-4);
-  padding: var(--space-1) 0 var(--space-1) var(--space-4);
-  border-left: 3px solid var(--ink);
+  padding: var(--space-3) var(--space-4);
+  border-left: 2px solid var(--blue);
+  background: rgb(61 155 255 / 7%);
   font-size: 0.9375rem;
   line-height: 1.45;
+}
+
+.match__reasons li {
+  position: relative;
+  padding-left: 1.1em;
+}
+
+.match__reasons li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 0.4em;
+  height: 0.4em;
+  background: var(--cyan);
+  transform: rotate(45deg);
 }
 
 .match__reasons li + li {
@@ -131,22 +198,22 @@
 /* The listings set aside: closed until asked for, with its own drawn arrow. */
 .set-aside {
   margin-top: var(--space-8);
-  border-top: var(--line-ink) solid var(--ink);
-  border-bottom: 1px solid var(--hair);
-}
-
-.set-aside[open] {
-  border-bottom: 0;
+  border: 1px solid var(--line-soft);
+  background: rgb(13 30 66 / 16%);
 }
 
 .set-aside summary {
   display: flex;
   align-items: baseline;
   gap: var(--space-3);
-  padding: var(--space-4) 0;
+  padding: var(--space-4) var(--space-5);
+  color: var(--text-soft);
   font-weight: 600;
   cursor: pointer;
   list-style: none;
+  transition:
+    color var(--quick) ease,
+    background-color var(--quick) ease;
 }
 
 .set-aside summary::-webkit-details-marker {
@@ -158,8 +225,8 @@
   flex: none;
   width: 0.5rem;
   height: 0.5rem;
-  border-right: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
+  border-right: 2px solid var(--cyan);
+  border-bottom: 2px solid var(--cyan);
   transform: translateY(-0.15em) rotate(-45deg);
   transition: transform var(--quick) ease;
 }
@@ -169,9 +236,24 @@
 }
 
 .set-aside summary:hover {
-  background: rgb(255 255 255 / 55%);
+  background: var(--tint);
+  color: var(--text);
+}
+
+.set-aside .listing-cards {
+  padding: 0 var(--space-4) var(--space-4);
 }
 
 .set-aside .listing-card {
-  opacity: 0.85;
+  opacity: 0.8;
+}
+
+@media (max-width: 40rem) {
+  .dog-summary {
+    padding: var(--space-4);
+  }
+
+  .set-aside .listing-cards {
+    padding: 0 var(--space-2) var(--space-2);
+  }
 }

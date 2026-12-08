@@ -52,7 +52,7 @@ export function Home() {
 
   return (
     <>
-      <h1 ref={top} tabIndex={-1} className="search-title">
+      <h1 ref={top} tabIndex={-1} className="search-title" data-kicker="Mission">
         Find a dog
       </h1>
       <DogFormView
