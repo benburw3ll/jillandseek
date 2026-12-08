@@ -1,9 +1,10 @@
 import type { Band, Dog, Listing, Match } from '@jillandseek/core'
 import { useEffect, useState } from 'react'
 import { Link } from 'wouter'
-import { fetchDog, updateDog } from '../api/dogs.ts'
+import { fetchDog, photoUrl, updateDog } from '../api/dogs.ts'
 import { type DogMatches, fetchMatches, rerunMatches } from '../api/matches.ts'
 import { fetchSources } from '../api/sources.ts'
+import { Icon } from '../components/Icon.tsx'
 import { useLoad } from '../useLoad.ts'
 import { ListingCard } from './ListingCard.tsx'
 import './sources-pages.css'
@@ -58,11 +59,16 @@ function MatchCard({
   isNew: boolean
 }) {
   return (
-    <ListingCard listing={listing} sourceName={sourceName}>
-      <p className="match__band">
-        <span className={`band band--${match.band}`}>{BAND_WORDS[match.band]}</span>
-        {isNew && <span className="match__new">New since your last visit</span>}
-      </p>
+    <ListingCard
+      listing={listing}
+      sourceName={sourceName}
+      band={
+        <p className="match__band">
+          {isNew && <span className="match__new">New since your last visit</span>}
+          <span className={`band band--${match.band}`}>{BAND_WORDS[match.band]}</span>
+        </p>
+      }
+    >
       <ul className="match__reasons" aria-label="Why it is here">
         {match.reasons.map((r) => (
           <li key={r}>{r}</li>
@@ -147,36 +153,49 @@ export function DogResults({ id, embedded = false }: { id: number; embedded?: bo
     <>
       <Title>{embedded ? `Listings for ${name}` : name}</Title>
       <section className="dog-summary" aria-label="The dog">
-        <p>
-          <strong>{shownDog.status === 'found' ? 'Found' : 'Missing'}</strong> · last seen in {shownDog.lastSeenTown},{' '}
-          {day(shownDog.lastSeenAt)}
-        </p>
-        {traits.length > 0 && <p>{traits.join(' · ')}</p>}
+        {/* On the home screen the photo is already in the form above. */}
+        {!embedded && shownDog.photos[0] !== undefined && (
+          <img className="dog-summary__photo" src={photoUrl(shownDog.id, shownDog.photos[0])} alt="" />
+        )}
+        <div className="dog-summary__what">
+          <p className="dog-summary__line">
+            <strong className={shownDog.status === 'found' ? 'tag tag--solid' : 'tag'}>
+              {shownDog.status === 'found' ? 'Found' : 'Missing'}
+            </strong>{' '}
+            <span>
+              last seen in {shownDog.lastSeenTown}, {day(shownDog.lastSeenAt)}
+            </span>
+          </p>
+          {traits.length > 0 && <p className="dog-summary__traits">{traits.join(' · ')}</p>}
+        </div>
         <p className="dog-summary__actions">
-          <Link href={`/find/${shownDog.id}`}>
+          <Link href={`/find/${shownDog.id}`} className="text-button">
             Edit<span className="visually-hidden"> {name}</span>
           </Link>
           {shownDog.status === 'missing' ? (
-            <button type="button" className="button button--quiet" onClick={() => mark('found')}>
+            <button type="button" className="button button--quiet button--small" onClick={() => mark('found')}>
               Mark found
             </button>
           ) : (
-            <button type="button" className="button button--quiet" onClick={() => mark('missing')}>
+            <button type="button" className="button button--quiet button--small" onClick={() => mark('missing')}>
               Mark missing again
             </button>
           )}
         </p>
       </section>
 
-      <p className="note standing-note">
-        A ranking is not an identification. Go and see any dog that might be yours, in person.
+      <p className="standing-note">
+        <span className="standing-note__text">
+          A ranking is not an identification. Go and see any dog that might be yours, in person.
+        </span>
       </p>
 
       <div className="rerun">
-        <button type="button" className="button" onClick={rerun} disabled={running}>
+        <span>{shown.ranAt !== null ? `Matching last ran ${when(shown.ranAt)}` : 'Matching has not run yet'}</span>
+        <button type="button" className="button button--quiet button--small" onClick={rerun} disabled={running}>
+          <Icon name="again" size={16} />
           {running ? 'Running…' : 'Re-run matching now'}
         </button>
-        <span>{shown.ranAt !== null ? `Matching last ran ${when(shown.ranAt)}` : 'Matching has not run yet'}</span>
       </div>
       <p className="status" role="status">
         {message}

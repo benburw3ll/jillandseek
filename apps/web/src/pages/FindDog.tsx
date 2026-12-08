@@ -12,7 +12,7 @@ export function FindDog({ id }: { id: number }) {
   return (
     <>
       <h1>Edit a dog</h1>
-      <p>
+      <p className="back">
         <Link href="/">Back to the search and your dogs</Link>
       </p>
       {load.state === 'loading' && <p aria-busy="true">Loading the dog…</p>}

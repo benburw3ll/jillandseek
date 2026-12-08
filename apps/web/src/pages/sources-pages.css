@@ -1,85 +1,65 @@
-/* The Listings and Sources pages (O3). The design tokens come from styles.css. */
+/* The Listings and Sources pages (O3), and the listing card every page shows. Tokens come from
+   styles.css, the controls from controls.css. */
+
+/* The filters: the kind across the top, the typed and picked ones under it, then the switch and
+   the buttons. */
 
 .filters {
+  display: grid;
+  gap: var(--space-5);
+  margin-bottom: var(--space-8);
+  padding: var(--space-5) 0 0;
+  border-top: var(--line-ink) solid var(--ink);
+}
+
+.filters__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-4);
+}
+
+.filters__foot {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3) var(--space-4);
-  align-items: flex-end;
-  margin-bottom: var(--space-6);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-}
-
-.filters label {
-  display: grid;
-  gap: var(--space-1);
-  font-size: var(--font-size-small);
-  font-weight: 600;
-}
-
-.filters input,
-.filters select {
-  font: inherit;
-  font-weight: 400;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg);
-  color: var(--color-text);
-  min-width: 9rem;
-}
-
-.filters .filters__check {
-  display: flex;
   align-items: center;
-  gap: var(--space-2);
-}
-
-.filters .filters__check input {
-  min-width: 0;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
 }
 
 .filters__actions {
   display: flex;
-  gap: var(--space-3);
   align-items: center;
+  gap: var(--space-4);
+  margin-left: auto;
 }
 
-.filters button.button {
-  border: 0;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+.more {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-8) 0 0;
 }
 
-.link-button {
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  color: var(--color-accent);
-  text-decoration: underline;
-  cursor: pointer;
-}
+/* A listing: its photo, then a kind, the breed words as its heading, the facts in two columns
+   and the way to the original post. Listings are ruled apart, not boxed. */
 
 .listing-cards {
   list-style: none;
-  margin: 0 0 var(--space-6);
+  margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--space-4);
+  border-top: 1px solid var(--hair);
 }
 
 .listing-card {
   display: grid;
-  grid-template-columns: 10rem 1fr;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: var(--space-6);
+  padding: var(--space-6) 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.listing-card,
+.listing-card__body {
+  min-width: 0;
 }
 
 .listing-card__photo img,
@@ -90,29 +70,93 @@
   height: 10rem;
   object-fit: cover;
   border-radius: var(--radius);
-  background: var(--color-bg);
-  color: var(--color-muted);
-  font-size: var(--font-size-small);
+  background: var(--wash);
+}
+
+/* No photo: a hatched square that says so. */
+.listing-card__no-photo {
+  background: repeating-linear-gradient(-45deg, var(--wash) 0 6px, transparent 6px 12px);
+  border: 1px solid var(--hair);
+  color: var(--ink-soft);
+  font-family: var(--font-label);
+  font-stretch: 88%;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.listing-card--gone .listing-card__photo img {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+.listing-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin-bottom: var(--space-1);
 }
 
 .listing-card__kind {
-  margin: 0 0 var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-family: var(--font-label);
+  font-stretch: 88%;
+  font-size: 0.8125rem;
+  letter-spacing: 0.09em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.listing-card__kind strong {
+  font-weight: 600;
 }
 
 .listing-card__gone {
-  color: var(--color-muted);
+  padding: 0 0.45em;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+}
+
+.listing-card__title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.listing-card__title::first-letter {
+  text-transform: uppercase;
 }
 
 .listing-card__facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
   gap: var(--space-1) var(--space-3);
-  margin: 0 0 var(--space-2);
-  font-size: var(--font-size-small);
+  margin: 0 0 var(--space-3);
+  font-size: 0.9375rem;
+  line-height: 1.45;
 }
 
 .listing-card__facts dt {
-  color: var(--color-muted);
+  padding-top: 0.2em;
+  color: var(--ink-soft);
+  font-family: var(--font-label);
+  font-stretch: 88%;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .listing-card__facts dd {
@@ -121,69 +165,157 @@
 }
 
 .listing-card__source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
   margin: 0;
-  font-size: var(--font-size-small);
+  font-size: var(--size-small);
 }
+
+.listing-card__from {
+  color: var(--ink-soft);
+}
+
+.listing-card__open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+
+/* The Sources page: the counts in a ruled strip, then the registry as a table. */
 
 .coverage {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-5);
+  border-top: var(--line-ink) solid var(--ink);
+  border-bottom: 1px solid var(--hair);
 }
 
 .coverage div {
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  min-width: 9rem;
+  display: flex;
+  /* The number sits over its label, and the numbers line up when a label takes two lines. */
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  flex: 1 1 9rem;
+  padding: var(--space-4) var(--space-6) var(--space-4) 0;
+}
+
+.coverage div + div {
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--hair);
 }
 
 .coverage dt {
-  font-size: var(--font-size-small);
-  color: var(--color-muted);
+  color: var(--ink-soft);
+  font-family: var(--font-label);
+  font-stretch: 88%;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
 }
 
 .coverage dd {
   margin: 0;
-  font-size: var(--font-size-h2);
-  font-weight: 700;
+  font-family: var(--font-banner);
+  font-size: 3rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
 }
 
-@media (max-width: 40rem) {
-  .listing-card {
-    grid-template-columns: 1fr;
-  }
-
-  .listing-card__photo img,
-  .listing-card__no-photo {
-    width: 100%;
-    height: 12rem;
-  }
-
-  .filters label,
-  .filters input:not([type="checkbox"]),
-  .filters select {
-    width: 100%;
-  }
+.sweep-note {
+  margin-bottom: var(--space-8);
 }
 
-.listing-card,
-.listing-card__body {
-  min-width: 0;
+.table-wrap {
+  overflow-x: auto;
 }
 
-@media (max-width: 40rem) {
-  .listing-card {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.sources-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.sources-table th,
+.sources-table td {
+  padding: var(--space-3) var(--space-4) var(--space-3) 0;
+  border-bottom: 1px solid var(--hair);
+  text-align: left;
+  vertical-align: top;
+}
+
+.sources-table thead th {
+  padding-bottom: var(--space-2);
+  border-bottom: var(--line-ink) solid var(--ink);
+  color: var(--ink-soft);
+  font-family: var(--font-label);
+  font-stretch: 88%;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sources-table tbody th {
+  min-width: 13rem;
+  font-weight: 600;
+}
+
+/* The count, at the row's end, lines up on the right. */
+.sources-table th:last-child,
+.sources-table td:last-child {
+  padding-right: 0;
+  text-align: right;
+}
+
+.sources-table tbody tr:hover {
+  background: rgb(255 255 255 / 55%);
+}
+
+.source__when,
+.source__count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The sources that are read by themselves are the ones that bring listings: marked. */
+.source--automatic .source__access {
+  font-weight: 600;
+}
+
+.source--automatic .source__access::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--mark);
+  box-shadow: 0 0 0 var(--line-ink) var(--ink);
+}
+
+.source__status {
+  color: var(--ink-soft);
+}
+
+.source__status--blocked {
+  color: var(--danger);
+  font-weight: 600;
 }
 
 /* The owner's control for a blocked source (#35). */
 .clear-block {
+  max-width: 22rem;
   margin-top: var(--space-2);
-  font-size: var(--font-size-small);
+  font-size: var(--size-small);
 }
 
 .clear-block p {
@@ -194,4 +326,124 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+@media (max-width: 40rem) {
+  .listing-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .listing-card__photo img,
+  .listing-card__no-photo {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+  }
+
+  .listing-card__facts {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+
+  .coverage {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .coverage div {
+    padding-right: var(--space-3);
+  }
+
+  .coverage div + div {
+    padding-left: var(--space-3);
+  }
+
+  .coverage dt {
+    font-size: 0.75rem;
+  }
+
+  .coverage dd {
+    font-size: 2.25rem;
+  }
+
+  .filters__actions {
+    margin-left: 0;
+  }
+
+  /* On a phone the registry is a list: each source's name, then its facts under it, each with
+     the name of its column. Nothing scrolls sideways. */
+  .sources-table,
+  .sources-table tbody,
+  .sources-table tr,
+  .sources-table th,
+  .sources-table td {
+    display: block;
+  }
+
+  .sources-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .sources-table tbody {
+    border-top: var(--line-ink) solid var(--ink);
+  }
+
+  .sources-table tbody tr {
+    padding: var(--space-4) 0;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  .sources-table tbody th {
+    min-width: 0;
+    margin-bottom: var(--space-2);
+    padding: 0;
+    border: 0;
+    font-size: 1.0625rem;
+  }
+
+  .sources-table tbody td {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0 var(--space-3);
+    padding: 0.1875rem 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .sources-table tbody td:last-child {
+    text-align: left;
+  }
+
+  .sources-table tbody td::before {
+    content: attr(data-label);
+    padding-top: 0.1875rem;
+    color: var(--ink-soft);
+    font-family: var(--font-label);
+    font-stretch: 88%;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .sources-table tbody td > * {
+    grid-column: 2;
+  }
+
+  .source--automatic .source__access::before {
+    /* The column's name takes the place of the dot here; the weight still marks the row. */
+    content: attr(data-label);
+    display: block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
 }

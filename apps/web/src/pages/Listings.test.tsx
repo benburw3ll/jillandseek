@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { fakeApi, listing, renderAt, source } from '../test/render.tsx'
 
@@ -47,9 +47,12 @@ describe('Listings', () => {
     renderAt('/listings?kind=found&town=Quuxville')
     await screen.findAllByRole('link', { name: /Open the original post/ })
     expect(urls).toContain('/api/listings?kind=found&town=Quuxville')
-    expect((screen.getByLabelText('Kind') as HTMLSelectElement).value).toBe('found')
+    // The kinds are a row of choices: the URL's kind is the chosen one, and a click filters at once.
+    const kinds = within(screen.getByRole('radiogroup', { name: 'Kind' }))
+    expect((kinds.getAllByRole('radio') as HTMLInputElement[]).find((r) => r.checked)?.value).toBe('found')
+    expect(kinds.getAllByRole('radio')).toHaveLength(6)
 
-    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'shelter-stray' } })
+    fireEvent.click(kinds.getByLabelText('Shelter stray'))
     await waitFor(() => expect(urls).toContain('/api/listings?kind=shelter-stray&town=Quuxville'))
 
     fireEvent.change(screen.getByLabelText('County'), { target: { value: 'Zorbulon' } })
@@ -58,6 +61,30 @@ describe('Listings', () => {
 
     fireEvent.click(screen.getByLabelText('Show gone listings'))
     await waitFor(() => expect(urls.at(-1)).toContain('includeGone=true'))
+  })
+
+  it('filters by day from its own calendar, keeps the day in the URL, and clears it again', async () => {
+    const urls = fakeApi({ '/api/listings': { items: [listing(1)], nextCursor: null }, '/api/sources': sources })
+    renderAt('/listings?from=2026-01-05')
+    await screen.findAllByRole('link', { name: /Open the original post/ })
+    expect(urls).toContain('/api/listings?since=2026-01-05T00%3A00%3A00.000Z')
+    const from = screen.getByLabelText('First seen from')
+    expect(from.textContent).toBe('Mon, Jan 5, 2026')
+
+    // The calendar opens on the chosen day's month, and a click on a day filters at once.
+    fireEvent.click(from)
+    const calendar = within(screen.getByRole('dialog', { name: 'Choose a day' }))
+    expect(calendar.getByText('January 2026')).toBeTruthy()
+    expect(calendar.getByRole('button', { name: 'Monday, January 5, 2026' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(calendar.getByRole('button', { name: 'Friday, January 9, 2026' }))
+    await waitFor(() => expect(urls).toContain('/api/listings?since=2026-01-09T00%3A00%3A00.000Z'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.getByLabelText('First seen from').textContent).toBe('Fri, Jan 9, 2026'))
+
+    fireEvent.click(screen.getByLabelText('First seen from'))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    await waitFor(() => expect(urls.at(-1)).toBe('/api/listings'))
+    expect(screen.getByLabelText('First seen from').textContent).toBe('Any day')
   })
 
   it('pages with the cursor, newest first', async () => {

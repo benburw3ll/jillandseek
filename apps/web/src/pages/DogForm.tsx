@@ -17,21 +17,28 @@ import { Link } from 'wouter'
 import { fetchAiState, photoReadError, readPhotoTraits } from '../api/ai.ts'
 import { createDog, photoUrl, removePhoto, updateDog, uploadPhoto } from '../api/dogs.ts'
 import { Choice } from '../components/Choice.tsx'
+import { DayPicker } from '../components/DayPicker.tsx'
+import { dayOf } from '../components/days.ts'
+import { Icon } from '../components/Icon.tsx'
 import { PhotoDrop } from '../components/PhotoDrop.tsx'
+import { TimePicker } from '../components/TimePicker.tsx'
 import { TownPicker } from '../components/TownPicker.tsx'
 import { smallerCopy } from '../photo.ts'
 import './search.css'
 
 // The missing dog's form (#17), in two places: the search on the home screen (#59), which starts
-// with one photo and can fill the traits from it (#60, #61), and a saved dog's edit page. The
-// town comes from the local towns table, so nothing is looked up anywhere else. There is no
+// with one photo and can fill the traits from it (#60, #61), and a saved dog's edit page. Both
+// are two columns on a wide screen: the photo stays beside the fields while they are filled in.
+// The town comes from the local towns table, so nothing is looked up anywhere else. There is no
 // contact field: the owner keeps that in the original post.
 
 type Fields = {
   label: string
   town: string
   place: string
-  seen: string
+  /** The day and the time of day the dog was last seen, as the two pickers hold them. */
+  day: string
+  time: string
   breeds: string
   colors: string
   size: Size
@@ -45,7 +52,8 @@ const EMPTY: Fields = {
   label: '',
   town: '',
   place: '',
-  seen: '',
+  day: '',
+  time: '',
   breeds: '',
   colors: '',
   size: 'unknown',
@@ -68,18 +76,16 @@ const LOOK_WORDS: Record<Look, string> = {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
-/** An instant as the value of a datetime-local input, in the browser's own time zone. */
-function localInput(iso: string): string {
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
 
 function fieldsOf(dog: Dog): Fields {
+  // The moment it was last seen, as a day and a time in the browser's own time zone.
+  const seen = new Date(dog.lastSeenAt)
   return {
     label: dog.label ?? '',
     town: dog.lastSeenTown,
     place: dog.lastSeenPlace ?? '',
-    seen: localInput(dog.lastSeenAt),
+    day: dayOf(seen),
+    time: `${pad(seen.getHours())}:${pad(seen.getMinutes())}`,
     breeds: dog.traits.breeds.join(', '),
     colors: dog.traits.colors.join(', '),
     size: dog.traits.size,
@@ -98,7 +104,7 @@ const words = (text: string) =>
 const orNull = (text: string) => (text.trim() === '' ? null : text.trim())
 
 function bodyOf(f: Fields): DogFormBody {
-  const seen = f.seen === '' ? null : new Date(f.seen)
+  const seen = f.day === '' || f.time === '' ? null : new Date(`${f.day}T${f.time}`)
   return {
     label: orNull(f.label),
     lastSeenAt: seen === null || Number.isNaN(seen.getTime()) ? '' : seen.toISOString(),
@@ -110,8 +116,11 @@ function bodyOf(f: Fields): DogFormBody {
   }
 }
 
+/** A place a problem can be: a field, the day and time together (`seen`), or the photos. */
+type Spot = keyof Fields | 'seen' | 'photos'
+
 /** The field each schema path belongs to, and what to say when it is wrong. */
-const PROBLEMS: Record<string, { field: keyof Fields; text: string }> = {
+const PROBLEMS: Record<string, { field: Spot; text: string }> = {
   lastSeenTown: { field: 'town', text: 'Pick the town from the list of Minnesota towns.' },
   lastSeenAt: { field: 'seen', text: 'Give the date and time the dog was last seen.' },
   label: { field: 'label', text: 'Keep the label under 100 characters.' },
@@ -167,7 +176,28 @@ function fillFrom(read: PhotoRead, f: Fields): { next: Fields; filled: Look[] } 
   return { next, filled }
 }
 
-type Problem = { field: keyof Fields | 'photos'; text: string }
+type Problem = { field: Spot; text: string }
+
+/** A photo picked on the edit page and not saved yet, shown from the browser's own copy. */
+function PickedPhoto({ file, onRemove }: { file: File; onRemove: () => void }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (typeof URL.createObjectURL !== 'function') return
+    const made = URL.createObjectURL(file)
+    setUrl(made)
+    return () => URL.revokeObjectURL(made)
+  }, [file])
+  return (
+    <li className="photos__item photos__item--picked">
+      {url !== null ? <img src={url} alt={`Picked, not saved yet: ${file.name}`} /> : <span>{file.name}</span>}
+      <span className="photos__state">Not saved yet</span>
+      <button type="button" className="photos__remove" onClick={onRemove}>
+        <Icon name="cross" size={16} />
+        <span className="visually-hidden">Take out {file.name}</span>
+      </button>
+    </li>
+  )
+}
 
 export function DogFormView({
   dog: given,
@@ -275,17 +305,16 @@ export function DogFormView({
     else setReadNote('')
   }
 
-  /** The edit page's file field: up to five photos in all. */
+  /** The edit page's photos: each pick adds to the ones waiting to be saved, up to five in all. */
   const pickFiles = (picked: File[]) => {
     const wrong = picked.filter((f) => !TYPES.includes(f.type) || f.size > MAX_PHOTO_BYTES)
-    if (picked.length > room) show([{ field: 'photos', text: `Add at most ${room} more photos (5 in all).` }])
+    const left = room - files.length
+    if (picked.length > left) show([{ field: 'photos', text: `Add at most ${left} more photos (5 in all).` }])
     else if (wrong.length > 0) show([{ field: 'photos', text: 'Photos must be JPEG, PNG or WebP, up to 5 MB each.' }])
     else {
       setProblems([])
-      setFiles(picked)
-      return
+      setFiles([...files, ...picked])
     }
-    setFiles([])
   }
 
   const onRemovePhoto = async (name: string) => {
@@ -303,7 +332,7 @@ export function DogFormView({
     const body = bodyOf(fields)
     const parsed = DogForm.safeParse(body)
     if (!parsed.success) {
-      const found = new Map<keyof Fields, Problem>()
+      const found = new Map<Spot, Problem>()
       for (const issue of parsed.error.issues) {
         const p = PROBLEMS[String(issue.path[0])]
         if (p !== undefined && !found.has(p.field)) found.set(p.field, p)
@@ -318,7 +347,8 @@ export function DogFormView({
       if (dog) {
         // A minutes-only time field would rewrite the saved seconds, so the time goes only when changed.
         const { lastSeenAt: _time, ...rest } = body
-        saved = await updateDog(dog.id, fields.seen === fieldsOf(dog).seen ? rest : body)
+        const was = fieldsOf(dog)
+        saved = await updateDog(dog.id, fields.day === was.day && fields.time === was.time ? rest : body)
       } else saved = await createDog(body)
       const failed: File[] = []
       for (const file of files) {
@@ -383,8 +413,10 @@ export function DogFormView({
           : 'Search'
         : 'Save changes'
 
+  const optional = <span className="field__optional">(optional)</span>
+
   const lastSeen = (
-    <fieldset className="card">
+    <fieldset className="group">
       <legend>Last seen</legend>
       <div className="field">
         <label htmlFor="dog-town">Minnesota town</label>
@@ -400,28 +432,44 @@ export function DogFormView({
         </p>
         {problemFor('town')}
       </div>
-      <div className="field">
-        <label htmlFor="dog-seen">Date and time</label>
-        <input
-          id="dog-seen"
-          type="datetime-local"
-          value={fields.seen}
-          onChange={typed('seen')}
-          required
-          aria-invalid={has('seen') || undefined}
-          aria-describedby={describedBy('seen')}
-        />
-        {problemFor('seen')}
+      {/* The day and the time are one answer in two fields: a problem with either is said once. */}
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="dog-seen" id="dog-seen-label">
+            Day
+          </label>
+          <DayPicker
+            id="dog-seen"
+            value={fields.day}
+            onChange={set('day')}
+            labelledBy="dog-seen-label"
+            describedBy={describedBy('seen')}
+            invalid={has('seen') && fields.day === ''}
+            noFuture
+            quick
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="dog-time">Time</label>
+          <TimePicker
+            id="dog-time"
+            value={fields.time}
+            onChange={set('time')}
+            describedBy={describedBy('seen')}
+            invalid={has('seen') && fields.time === ''}
+          />
+        </div>
       </div>
+      {problemFor('seen')}
       <div className="field">
-        <label htmlFor="dog-place">Street or landmark (optional)</label>
+        <label htmlFor="dog-place">Street or landmark {optional}</label>
         <input id="dog-place" value={fields.place} onChange={typed('place')} maxLength={200} autoComplete="off" />
       </div>
     </fieldset>
   )
 
   const looks = (
-    <fieldset className="card">
+    <fieldset className="group">
       <legend>What the dog looks like</legend>
       <div className="field-row field-row--wide">
         <div className="field">
@@ -511,11 +559,11 @@ export function DogFormView({
   )
 
   const own = (
-    <fieldset className="card">
+    <fieldset className="group">
       <legend>For you</legend>
       <div className="field-row field-row--wide">
         <div className="field">
-          <label htmlFor="dog-label">Label (optional)</label>
+          <label htmlFor="dog-label">Label {optional}</label>
           <input
             id="dog-label"
             value={fields.label}
@@ -551,9 +599,11 @@ export function DogFormView({
                 <a
                   href={`#dog-${p.field}`}
                   onClick={(e) => {
-                    // Move focus to the field itself, not only scroll to it.
+                    // Move focus to the field itself, not only scroll to it. With the day given,
+                    // it is the time that is missing.
                     e.preventDefault()
-                    document.getElementById(`dog-${p.field}`)?.focus()
+                    const spot = p.field === 'seen' && fields.day !== '' ? 'time' : p.field
+                    document.getElementById(`dog-${spot}`)?.focus()
                   }}
                 >
                   {p.text}
@@ -567,8 +617,8 @@ export function DogFormView({
         {status}
       </p>
 
-      {search ? (
-        <div className="search__top">
+      <div className="composer">
+        {search ? (
           <PhotoDrop
             id="dog-photos"
             file={files[0] ?? null}
@@ -593,54 +643,69 @@ export function DogFormView({
               </p>
             )}
           </PhotoDrop>
-          {lastSeen}
-        </div>
-      ) : (
-        lastSeen
-      )}
-      {looks}
-      {own}
-
-      {!search && (
-        <fieldset className="card">
-          <legend>Photos</legend>
-          {dog && photos.length > 0 && (
+        ) : (
+          <fieldset className="group composer__photos">
+            <legend>Photos</legend>
             <ul className="photos">
-              {photos.map((name, i) => (
-                <li key={name}>
-                  <img src={photoUrl(dog.id, name)} alt={`${dog.label ?? 'The dog'}, ${i + 1} of ${photos.length}`} />
-                  <button type="button" className="button button--quiet" onClick={() => onRemovePhoto(name)}>
-                    Remove<span className="visually-hidden"> photo {i + 1}</span>
-                  </button>
-                </li>
+              {dog &&
+                photos.map((name, i) => (
+                  <li key={name} className="photos__item">
+                    <img src={photoUrl(dog.id, name)} alt={`${dog.label ?? 'The dog'}, ${i + 1} of ${photos.length}`} />
+                    <button type="button" className="photos__remove" onClick={() => onRemovePhoto(name)}>
+                      <Icon name="cross" size={16} />
+                      <span className="visually-hidden">Remove photo {i + 1}</span>
+                    </button>
+                  </li>
+                ))}
+              {files.map((file) => (
+                <PickedPhoto
+                  key={`${file.name}-${file.size}-${file.lastModified}`}
+                  file={file}
+                  onRemove={() => setFiles(files.filter((f) => f !== file))}
+                />
               ))}
+              {/* The tile that adds: a real file field inside its label, so it works like any other. */}
+              {room - files.length > 0 && (
+                <li className="photos__item photos__item--add">
+                  <label className="photos__add" htmlFor="dog-photos">
+                    <input
+                      id="dog-photos"
+                      className="photos__input"
+                      type="file"
+                      accept={TYPES.join(',')}
+                      multiple
+                      onChange={(e) => {
+                        pickFiles([...(e.target.files ?? [])])
+                        // The same file can be picked again after it was taken out.
+                        e.target.value = ''
+                      }}
+                      aria-describedby={describedBy('photos', 'dog-photos-hint')}
+                    />
+                    <Icon name="plus" size={24} />
+                    Add photos
+                  </label>
+                </li>
+              )}
             </ul>
-          )}
-          <div className="field">
-            <label htmlFor="dog-photos">Add photos</label>
-            <input
-              id="dog-photos"
-              type="file"
-              accept={TYPES.join(',')}
-              multiple
-              disabled={room === 0}
-              onChange={(e) => pickFiles([...(e.target.files ?? [])])}
-              aria-describedby={describedBy('photos', 'dog-photos-hint')}
-            />
             <p id="dog-photos-hint" className="field__hint">
               Up to 5 in all, JPEG, PNG or WebP. They are kept only on this computer.
               {room < MAX_PHOTOS && ` Room for ${room} more.`}
             </p>
             {problemFor('photos')}
+          </fieldset>
+        )}
+        <div className="composer__fields">
+          {lastSeen}
+          {looks}
+          {own}
+          <div className="form-actions">
+            <button type="submit" className="button button--primary" disabled={busy || reading}>
+              {submitWords}
+              <Icon name="arrowRight" />
+            </button>
+            {actions}
           </div>
-        </fieldset>
-      )}
-
-      <div className="form-actions">
-        <button type="submit" className="button button--primary" disabled={busy || reading}>
-          {submitWords}
-        </button>
-        {actions}
+        </div>
       </div>
     </form>
   )

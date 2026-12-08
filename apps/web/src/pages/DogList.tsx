@@ -1,7 +1,8 @@
 import type { Dog } from '@jillandseek/core'
 import { useState } from 'react'
 import { Link } from 'wouter'
-import { deleteDog, fetchDogs, updateDog } from '../api/dogs.ts'
+import { deleteDog, fetchDogs, photoUrl, updateDog } from '../api/dogs.ts'
+import { Icon } from '../components/Icon.tsx'
 import { useLoad } from '../useLoad.ts'
 
 // The dogs list (#17): missing and found dogs, with edit and "mark found". Marking a dog found
@@ -62,55 +63,42 @@ export function DogList() {
         </div>
       )}
       {list !== null && list.length > 0 && (
-        <ul className="list">
+        <ul className="dog-rows">
           {list.map((dog) => {
             const name = dog.label ?? `Dog ${dog.id}`
+            const photo = dog.photos[0]
             return (
-              <li key={dog.id} className="list__item dog-item">
-                <strong>{name}</strong>
-                <span>{dog.status === 'found' ? `Found ${day(dog.foundAt ?? dog.updatedAt)}` : 'Missing'}</span>
-                <span>
-                  Last seen in {dog.lastSeenTown}, {day(dog.lastSeenAt)}
-                </span>
-                <span className="dog-item__actions">
-                  <Link href={`/dogs/${dog.id}`}>
-                    Listings<span className="visually-hidden"> for {name}</span>
-                  </Link>
-                  <Link href={`/find/${dog.id}`}>
-                    Edit<span className="visually-hidden"> {name}</span>
-                  </Link>
-                  {dog.status === 'missing' ? (
-                    <button
-                      type="button"
-                      id={`dog-${dog.id}-status`}
-                      className="button button--quiet"
-                      onClick={() => mark(dog, 'found')}
-                    >
-                      Mark found<span className="visually-hidden"> {name}</span>
-                    </button>
+              <li key={dog.id} className="dog-row">
+                <div className="dog-row__what">
+                  {photo !== undefined ? (
+                    <img className="dog-row__photo" src={photoUrl(dog.id, photo)} alt="" loading="lazy" />
                   ) : (
-                    <button
-                      type="button"
-                      id={`dog-${dog.id}-status`}
-                      className="button button--quiet"
-                      onClick={() => mark(dog, 'missing')}
-                    >
-                      Mark missing again<span className="visually-hidden"> {name}</span>
-                    </button>
+                    <span className="dog-row__photo dog-row__photo--none" aria-hidden="true" />
                   )}
+                  <div className="dog-row__words">
+                    <strong>{name}</strong>
+                    <span className={dog.status === 'found' ? 'tag tag--solid' : 'tag'}>
+                      {dog.status === 'found' ? `Found ${day(dog.foundAt ?? dog.updatedAt)}` : 'Missing'}
+                    </span>
+                    <span className="dog-row__where">
+                      Last seen in {dog.lastSeenTown}, {day(dog.lastSeenAt)}
+                    </span>
+                  </div>
+                </div>
+                <div className="dog-row__actions">
                   {confirming === dog.id ? (
                     <>
                       <button
                         type="button"
                         id={`dog-${dog.id}-confirm`}
-                        className="button button--danger"
+                        className="button button--danger button--small"
                         onClick={() => remove(dog)}
                       >
                         Yes, delete {name} and its photos
                       </button>
                       <button
                         type="button"
-                        className="button button--quiet"
+                        className="button button--quiet button--small"
                         onClick={() => {
                           setConfirming(null)
                           focusLater(`dog-${dog.id}-delete`)
@@ -120,19 +108,47 @@ export function DogList() {
                       </button>
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      id={`dog-${dog.id}-delete`}
-                      className="button button--quiet"
-                      onClick={() => {
-                        setConfirming(dog.id)
-                        focusLater(`dog-${dog.id}-confirm`)
-                      }}
-                    >
-                      Delete<span className="visually-hidden"> {name}</span>
-                    </button>
+                    <>
+                      <Link href={`/find/${dog.id}`} className="text-button">
+                        Edit<span className="visually-hidden"> {name}</span>
+                      </Link>
+                      {dog.status === 'missing' ? (
+                        <button
+                          type="button"
+                          id={`dog-${dog.id}-status`}
+                          className="text-button"
+                          onClick={() => mark(dog, 'found')}
+                        >
+                          Mark found<span className="visually-hidden"> {name}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          id={`dog-${dog.id}-status`}
+                          className="text-button"
+                          onClick={() => mark(dog, 'missing')}
+                        >
+                          Mark missing again<span className="visually-hidden"> {name}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        id={`dog-${dog.id}-delete`}
+                        className="text-button text-button--danger"
+                        onClick={() => {
+                          setConfirming(dog.id)
+                          focusLater(`dog-${dog.id}-confirm`)
+                        }}
+                      >
+                        Delete<span className="visually-hidden"> {name}</span>
+                      </button>
+                      <Link href={`/dogs/${dog.id}`} className="button button--quiet button--small">
+                        Listings<span className="visually-hidden"> for {name}</span>
+                        <Icon name="arrowRight" size={16} />
+                      </Link>
+                    </>
                   )}
-                </span>
+                </div>
               </li>
             )
           })}

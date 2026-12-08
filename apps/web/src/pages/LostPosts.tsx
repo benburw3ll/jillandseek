@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { Link } from 'wouter'
 import { fetchPairs, rerunPairs } from '../api/pairs.ts'
 import { fetchSources } from '../api/sources.ts'
+import { Icon } from '../components/Icon.tsx'
 import { useLoad } from '../useLoad.ts'
 import { ListingCard } from './ListingCard.tsx'
 import './sources-pages.css'
@@ -83,7 +84,11 @@ export function LostPosts() {
         By itself, after each sweep, Jill and Seek searches every lost-dog post it holds against its other listings. The
         likely pairs show here, best first.
       </p>
-      <p className="note standing-note">A pair is a ranking, not an identification. Go and see the dog, in person.</p>
+      <p className="standing-note">
+        <span className="standing-note__text">
+          A pair is a ranking, not an identification. Go and see the dog, in person.
+        </span>
+      </p>
 
       {load.state === 'loading' && <p aria-busy="true">Loading the lost posts and their pairs…</p>}
       {load.state === 'error' && (
@@ -93,7 +98,8 @@ export function LostPosts() {
         <>
           <div className="rerun">
             <span>{statusLine(shown)}</span>
-            <button type="button" className="button" onClick={rerun} disabled={running}>
+            <button type="button" className="button button--quiet button--small" onClick={rerun} disabled={running}>
+              <Icon name="again" size={16} />
               {running ? 'Searching…' : 'Search again'}
             </button>
           </div>
@@ -156,7 +162,7 @@ function PairCard({ item: { pair, lost, listing }, names }: { item: PairedListin
   const sourceName = (l: Listing) => names[l.sourceId] ?? l.sourceId
   return (
     <li className="pair">
-      <p className="match__band">
+      <p className="match__band pair__band">
         <span className={`band band--${pair.band}`}>{BAND_WORDS[pair.band]}</span>
       </p>
       <div className="pair__listings">
