@@ -15,7 +15,7 @@ const current = (location: string, href: string) =>
     ? location === '/' || /^\/(find|dogs)(\/|$)/.test(location)
     : location === href || location.startsWith(`${href}/`)
 
-/** The header with the name and the navigation, around every page. */
+/** The header with the name and the navigation, around every page, and a one-line foot. */
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation()
   return (
@@ -26,7 +26,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="site-header">
         <div className="site-header__inner">
           <Link href="/" className="site-name">
-            Jill and Seek
+            Jill <em>and</em> Seek
           </Link>
           <nav aria-label="Main">
             <ul className="nav">
@@ -44,6 +44,9 @@ export function Layout({ children }: { children: ReactNode }) {
       <main id="main" className="page" tabIndex={-1}>
         {children}
       </main>
+      <footer className="site-footer">
+        <p className="kicker">Runs on this computer</p>
+      </footer>
     </>
   )
 }

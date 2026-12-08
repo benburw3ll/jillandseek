@@ -3,6 +3,9 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useLocation, useSearch } from 'wouter'
 import { fetchListings } from '../api/listings.ts'
 import { fetchSources } from '../api/sources.ts'
+import { Choice } from '../components/Choice.tsx'
+import { DayPicker } from '../components/DayPicker.tsx'
+import { Switch } from '../components/Switch.tsx'
 import { KIND_WORDS, ListingCard } from './ListingCard.tsx'
 import './sources-pages.css'
 
@@ -10,6 +13,11 @@ import './sources-pages.css'
 // bookmarked or reloaded) and cursor paging.
 
 type Filters = { kind: string; town: string; county: string; from: string; to: string; gone: boolean }
+
+/** The kind filter's choices: every kind, then each one. */
+type Kind = '' | Listing['kind']
+const KINDS: readonly Kind[] = ['', ...ListingKind.options]
+const KIND_CHOICES: Record<Kind, string> = { '': 'Every kind', ...KIND_WORDS }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -116,51 +124,79 @@ export function Listings() {
   return (
     <>
       <h1>Listings</h1>
+      {/* A choice, a day and the switch filter at once; the typed fields wait for Apply or Enter. */}
       <form className="filters" onSubmit={onSubmit} aria-label="Filter the listings">
-        <label>
-          Kind
-          <select value={draft.kind} onChange={(e) => apply({ ...draft, kind: e.currentTarget.value })}>
-            <option value="">Every kind</option>
-            {ListingKind.options.map((k) => (
-              <option key={k} value={k}>
-                {KIND_WORDS[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Town
-          <input value={draft.town} onChange={(e) => setDraft({ ...draft, town: e.currentTarget.value })} />
-        </label>
-        <label>
-          County
-          <input value={draft.county} onChange={(e) => setDraft({ ...draft, county: e.currentTarget.value })} />
-        </label>
-        <label>
-          First seen from
-          <input type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.currentTarget.value })} />
-        </label>
-        <label>
-          to
-          <input type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.currentTarget.value })} />
-        </label>
-        <label className="filters__check">
-          <input
-            type="checkbox"
-            checked={draft.gone}
-            onChange={(e) => apply({ ...draft, gone: e.currentTarget.checked })}
-          />
-          Show gone listings
-        </label>
-        <div className="filters__actions">
-          <button type="submit" className="button">
-            Apply
-          </button>
-          {filtered && (
-            <button type="button" className="link-button" onClick={() => navigate('/listings')}>
-              Clear filters
+        <Choice
+          id="filter-kind"
+          label="Kind"
+          value={draft.kind as Kind}
+          options={KINDS}
+          words={KIND_CHOICES}
+          onChange={(kind) => apply({ ...draft, kind })}
+        />
+        <div className="filters__fields">
+          <div className="field">
+            <label htmlFor="filter-town">Town</label>
+            <input
+              id="filter-town"
+              value={draft.town}
+              onChange={(e) => setDraft({ ...draft, town: e.currentTarget.value })}
+              autoComplete="off"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="filter-county">County</label>
+            <input
+              id="filter-county"
+              value={draft.county}
+              onChange={(e) => setDraft({ ...draft, county: e.currentTarget.value })}
+              autoComplete="off"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="filter-from" id="filter-from-label">
+              First seen from
+            </label>
+            <DayPicker
+              id="filter-from"
+              value={draft.from}
+              onChange={(from) => apply({ ...draft, from })}
+              labelledBy="filter-from-label"
+              placeholder="Any day"
+              noFuture
+              clearable
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="filter-to" id="filter-to-label">
+              First seen to
+            </label>
+            <DayPicker
+              id="filter-to"
+              value={draft.to}
+              onChange={(to) => apply({ ...draft, to })}
+              labelledBy="filter-to-label"
+              placeholder="Any day"
+              noFuture
+              clearable
+              align="end"
+            />
+          </div>
+        </div>
+        <div className="filters__foot">
+          <Switch checked={draft.gone} onChange={(gone) => apply({ ...draft, gone })}>
+            Show gone listings
+          </Switch>
+          <div className="filters__actions">
+            {filtered && (
+              <button type="button" className="text-button" onClick={() => navigate('/listings')}>
+                Clear filters
+              </button>
+            )}
+            <button type="submit" className="button">
+              Apply
             </button>
-          )}
+          </div>
         </div>
       </form>
 
@@ -191,8 +227,13 @@ export function Listings() {
             ))}
           </ul>
           {load.nextCursor !== null && (
-            <p>
-              <button type="button" className="button" onClick={loadMore} disabled={load.more === 'loading'}>
+            <p className="more">
+              <button
+                type="button"
+                className="button button--quiet"
+                onClick={loadMore}
+                disabled={load.more === 'loading'}
+              >
                 {load.more === 'loading' ? 'Loading…' : 'Show more listings'}
               </button>
             </p>

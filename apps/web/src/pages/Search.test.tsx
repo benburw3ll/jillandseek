@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { listing, renderAt, source } from '../test/render.tsx'
+import { listing, renderAt, seenYesterdayAt, source } from '../test/render.tsx'
 
 // The search on the home screen (#59), its photo drop (#60) and the photo filling the traits
 // (#61). The dog, the photo's bytes, the listings and every answer are made up; the town is a
@@ -127,7 +127,7 @@ const chosen = (group: string) =>
   (within(screen.getByLabelText(group)).getAllByRole('radio') as HTMLInputElement[]).find((r) => r.checked)?.value
 const whereAndWhen = () => {
   fireEvent.change(field('Minnesota town'), { target: { value: 'Ada' } })
-  fireEvent.change(field('Date and time'), { target: { value: '2026-01-10T06:00' } })
+  seenYesterdayAt('6:00 am')
 }
 
 beforeEach(() => {
@@ -363,7 +363,8 @@ describe('a photo that fills in the traits', () => {
     choose([png()])
     expect(await screen.findByText(/Check them, then say where and when the dog was last seen\./)).toBeTruthy()
     expect(field('Minnesota town').value).toBe('')
-    expect(field('Date and time').value).toBe('')
+    expect(field('Day').textContent).toBe('Pick the day')
+    expect(field('Time').value).toBe('')
     expect(field('Street or landmark (optional)').value).toBe('')
     expect(field('Label (optional)').value).toBe('')
 

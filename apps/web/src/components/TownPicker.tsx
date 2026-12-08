@@ -64,7 +64,7 @@ export function TownPicker({
   }
 
   return (
-    <div className="town">
+    <div className="picker">
       <input
         id={id}
         role="combobox"
@@ -92,7 +92,7 @@ export function TownPicker({
         spellCheck={false}
         placeholder="Start typing a town"
       />
-      <div id={listId} className="town__list" role="listbox" aria-label="Matching towns" hidden={!showing}>
+      <div id={listId} className="popover options" role="listbox" aria-label="Matching towns" hidden={!showing}>
         {showing &&
           matches.map((name, i) => (
             // biome-ignore lint/a11y/useKeyWithClickEvents: the field keeps the focus and handles the keys for the list.
@@ -102,7 +102,7 @@ export function TownPicker({
               role="option"
               tabIndex={-1}
               aria-selected={i === active}
-              className={i === active ? 'town__option town__option--active' : 'town__option'}
+              className={i === active ? 'option option--active' : 'option'}
               // The press must not take the focus from the field before the click lands.
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(name)}

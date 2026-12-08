@@ -1,40 +1,56 @@
-/* The design base: colour, type and spacing as custom properties, system fonts only (nothing is
-   fetched from outside), AA contrast and a visible keyboard focus. */
+/* The design base. The look is a printed notice: paper, ink and one marker pen. White is kept
+   for what you type in or press, rules stand where boxes would, and the marker says "this one".
+   Fonts are the computer's own (nothing is fetched from outside), text meets AA contrast, and
+   the keyboard focus is always drawn. */
 :root {
-  --color-bg: #fbfaf7;
-  --color-surface: #ffffff;
-  --color-text: #1f2328;
-  --color-muted: #545b64;
-  --color-accent: #1d5c63;
-  --color-accent-text: #ffffff;
-  --color-border: #d4d7dc;
-  --color-focus: #b3541e;
-  /* A control's own edge: 3:1 against the page and the surface, so the field is seen as a field. */
-  --color-control: #858c94;
-  --color-accent-strong: #164a50;
-  --color-accent-soft: #e4eff0;
-  --color-track: #eef0f2;
-  --color-danger: #9b2c2c;
-  --shadow-1: 0 1px 2px rgb(16 24 32 / 7%), 0 1px 1px rgb(16 24 32 / 4%);
-  --shadow-2: 0 10px 28px rgb(16 24 32 / 12%), 0 2px 6px rgb(16 24 32 / 6%);
+  color-scheme: light;
 
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-size-small: 0.875rem;
-  --font-size-body: 1rem;
-  --font-size-lead: 1.125rem;
-  --font-size-h2: 1.375rem;
-  --font-size-h1: 1.875rem;
-  --line-height: 1.6;
+  --paper: #f4f2ec;
+  --well: #ffffff;
+  --wash: #e9e6dc;
+  --ink: #181714;
+  --ink-soft: #55524a;
+  /* A control's own edge where it is not ink: 3:1 against the paper and the well. */
+  --edge: #85817a;
+  --hair: #d3cfc3;
+  --mark: #ffd83d;
+  --mark-soft: #fff2b0;
+  --danger: #a4271b;
+  --danger-soft: #f6e1dc;
+  --shadow-pop: 0 14px 34px rgb(24 23 20 / 18%), 0 2px 6px rgb(24 23 20 / 10%);
+
+  /* Headings are a book face, labels a signage face, and the rest the system's text face. */
+  --font-display: "Sitka Display", "Sitka Heading", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-banner: "Sitka Banner", "Sitka Display", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-text: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-label: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+
+  --size-small: 0.875rem;
+  --size-body: 1rem;
+  --size-lead: 1.125rem;
+  --size-h3: 1.25rem;
+  --size-h2: 1.625rem;
+  --size-h1: clamp(2.25rem, 1.6rem + 3vw, 3.5rem);
+  --line: 1.55;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
+  --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
-  --radius: 0.625rem;
-  --radius-lg: 1rem;
-  --content-width: 60rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  --radius: 2px;
+  --line-ink: 1.5px;
+  --control: 2.875rem;
+  /* How long a hover, a press or a list opening takes. */
+  --quick: 0.13s;
+  --content-width: 68rem;
+  --gutter: clamp(1rem, 4vw, 2.5rem);
 }
 
 *,
@@ -43,192 +59,94 @@
   box-sizing: border-box;
 }
 
+html {
+  background: var(--paper);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-family: var(--font-body);
-  font-size: var(--font-size-body);
-  line-height: var(--line-height);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: var(--size-body);
+  line-height: var(--line);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+::selection {
+  background: var(--mark);
+  color: var(--ink);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 h1 {
-  font-size: var(--font-size-h1);
-  line-height: 1.2;
-  margin: 0 0 var(--space-4);
+  font-family: var(--font-banner);
+  font-size: var(--size-h1);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  margin: 0 0 var(--space-6);
+}
+
+h1:focus {
+  outline: none;
 }
 
 h2 {
-  font-size: var(--font-size-h2);
-  line-height: 1.3;
+  font-size: var(--size-h2);
+  line-height: 1.2;
   margin: 0 0 var(--space-3);
+}
+
+h3 {
+  font-size: var(--size-h3);
+  line-height: 1.25;
+  margin: 0 0 var(--space-2);
 }
 
 p {
   margin: 0 0 var(--space-4);
 }
 
+/* A link is ink, underlined; the marker lands on it under the pointer. */
 a {
-  color: var(--color-accent);
-  text-underline-offset: 0.15em;
+  color: var(--ink);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: background-color var(--quick) ease;
 }
 
-:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.skip-link {
-  position: absolute;
-  left: var(--space-2);
-  top: -3rem;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-surface);
-  border-radius: var(--radius);
-}
-
-.skip-link:focus {
-  top: var(--space-2);
-}
-
-.site-header {
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.site-header__inner {
-  max-width: var(--content-width);
-  margin: 0 auto;
-  padding: var(--space-3) var(--space-4);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-6);
-}
-
-.site-name {
-  color: var(--color-text);
-  font-size: var(--font-size-lead);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.nav {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-}
-
-.nav a {
-  display: inline-block;
-  padding: var(--space-1) 0;
-}
-
-.nav a[aria-current="page"] {
-  color: var(--color-text);
-  font-weight: 700;
+a:hover {
+  background: var(--mark);
   text-decoration-thickness: 2px;
 }
 
-.page {
-  max-width: var(--content-width);
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-4) var(--space-8);
-}
-
-.page:focus {
-  outline: none;
-}
-
-.lead {
-  font-size: var(--font-size-lead);
-  max-width: 42rem;
-}
-
-.button {
-  display: inline-block;
-  padding: var(--space-2) var(--space-4);
-  border-radius: 999px;
-  background: var(--color-accent);
-  color: var(--color-accent-text);
-  font-weight: 600;
-  text-decoration: none;
-  transition:
-    background-color 0.12s ease,
-    box-shadow 0.12s ease,
-    transform 0.06s ease;
-}
-
-.button:hover {
-  background: var(--color-accent-strong);
-}
-
-.button:active {
-  transform: translateY(1px);
-}
-
-.memorial {
-  margin-top: var(--space-8);
-  padding: var(--space-4) var(--space-6);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+/* The focus ring: the marker against the thing, ink around it, so it shows on any ground. */
+:focus-visible {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--mark);
   border-radius: var(--radius);
-  max-width: 42rem;
-}
-
-.memorial p:last-child,
-.empty p:last-child {
-  margin-bottom: 0;
-}
-
-.note,
-.empty {
-  color: var(--color-muted);
-}
-
-.empty {
-  padding: var(--space-4);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius);
-}
-
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-3);
-}
-
-.list__item {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-table {
-  border-collapse: collapse;
-  width: 100%;
-  background: var(--color-surface);
-}
-
-th,
-td {
-  text-align: left;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
 }
 
 .visually-hidden {
@@ -243,270 +161,535 @@ td {
   border: 0;
 }
 
-/* Find a dog: the form, one column on a phone. */
-
-button.button {
-  border: 0;
-  font: inherit;
+/* The small capital line: what kind of thing follows. */
+.kicker {
+  font-family: var(--font-label);
+  font-stretch: 88%;
+  font-size: 0.8125rem;
   font-weight: 600;
-  cursor: pointer;
-  min-height: 2.75rem;
+  letter-spacing: 0.09em;
+  line-height: 1.3;
+  text-transform: uppercase;
 }
 
-button.button:disabled {
-  opacity: 0.6;
-  cursor: default;
-  transform: none;
-}
+/* The header: the name, the four pages, and a thick and a thin rule under them. */
 
-.button.button--primary {
-  min-height: 3.25rem;
-  padding: var(--space-3) var(--space-8);
-  font-size: var(--font-size-lead);
-  box-shadow: var(--shadow-1);
-}
-
-.button.button--quiet {
-  background: transparent;
-  color: var(--color-accent);
-  box-shadow: inset 0 0 0 1px var(--color-control);
-}
-
-.button.button--quiet:hover {
-  background: var(--color-accent-soft);
-}
-
-button.button--danger,
-button.button--danger:hover {
-  background: var(--color-danger);
-}
-
-.section-title {
-  margin-top: var(--space-8);
-}
-
-/* The form. Its groups are cards, and its controls share one skin: no browser default shows. */
-
-.dog-form {
-  display: grid;
-  gap: var(--space-4);
-  max-width: 44rem;
-}
-
-.dog-form fieldset {
-  margin: 0;
-  padding: var(--space-4) var(--space-6) var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-1);
-  display: grid;
-  gap: var(--space-4);
-  align-content: start;
-  min-width: 0;
-}
-
-/* A legend sits on the border by default; floated, it becomes the card's heading inside it. */
-.dog-form legend {
-  float: left;
-  width: 100%;
-  padding: 0;
-  font-size: var(--font-size-lead);
-  font-weight: 700;
-}
-
-.dog-form legend + * {
-  clear: both;
-}
-
-.field {
-  display: grid;
-  gap: var(--space-1);
-  align-content: start;
-  min-width: 0;
-}
-
-.field label {
-  font-weight: 600;
-}
-
-.field input,
-.field select,
-.field textarea {
-  width: 100%;
-  min-height: 3rem;
+.skip-link {
+  position: absolute;
+  left: var(--space-2);
+  top: -4rem;
+  z-index: 20;
   padding: var(--space-2) var(--space-3);
-  font: inherit;
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-control);
-  border-radius: var(--radius);
-  appearance: none;
-  transition:
-    border-color 0.12s ease,
-    box-shadow 0.12s ease;
-}
-
-.field textarea {
-  resize: vertical;
-  line-height: 1.5;
-}
-
-/* A drop-down, where one is still used: its own arrow, drawn here. */
-.field select {
-  padding-right: 2.5rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23545b64' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.9rem center;
-  background-size: 0.75rem;
-}
-
-.field input:hover,
-.field select:hover,
-.field textarea:hover {
-  border-color: var(--color-muted);
-}
-
-.field input:focus-visible,
-.field select:focus-visible,
-.field textarea:focus-visible {
-  border-color: var(--color-accent);
-  outline: 3px solid var(--color-focus);
-  outline-offset: 1px;
-}
-
-.field input::placeholder,
-.field textarea::placeholder {
-  color: var(--color-muted);
-  opacity: 0.85;
-}
-
-/* The date and time field: the same skin, with the picker's own button toned to match. */
-.field input[type="datetime-local"] {
-  accent-color: var(--color-accent);
-  color-scheme: light;
-}
-
-.field input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-  padding: var(--space-1);
-  border-radius: calc(var(--radius) - 2px);
-  cursor: pointer;
-  opacity: 0.7;
-}
-
-.field input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
-  background-color: var(--color-accent-soft);
-  opacity: 1;
-}
-
-/* A file field: its button takes the app's quiet button look. */
-.field input[type="file"] {
-  padding: var(--space-2);
-  border-style: dashed;
-  color: var(--color-muted);
-}
-
-.field input[type="file"]::file-selector-button {
-  margin-right: var(--space-3);
-  padding: var(--space-1) var(--space-3);
-  border: 0;
-  border-radius: 999px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.field input[aria-invalid="true"] {
-  border: 2px solid var(--color-danger);
-}
-
-.field__hint,
-.field__problem {
-  margin: 0;
-  font-size: var(--font-size-small);
-  color: var(--color-muted);
-}
-
-.field__problem {
-  color: var(--color-danger);
+  background: var(--ink);
+  color: var(--well);
   font-weight: 600;
 }
 
-.field-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--space-4);
+.skip-link:focus {
+  top: var(--space-2);
 }
 
-.field-row--wide {
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+.site-header {
+  border-bottom: 3px solid var(--ink);
+  position: relative;
 }
 
-.problems {
-  padding: var(--space-3) var(--space-4);
-  border: 2px solid var(--color-danger);
-  border-radius: var(--radius);
-  background: var(--color-surface);
+.site-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -7px;
+  border-bottom: 1px solid var(--ink);
 }
 
-.problems h2 {
-  font-size: var(--font-size-lead);
-  margin-bottom: var(--space-2);
+.site-header__inner {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-4) var(--gutter) var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-8);
 }
 
-.problems ul {
-  margin: 0;
-  padding-left: var(--space-6);
+.site-name {
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-/* Kept in the page when empty, so a screen reader hears what is added to it. */
-.status:empty {
-  margin: 0;
+.site-name:hover {
+  background: none;
 }
 
-.photos {
+.site-name em {
+  font-weight: 400;
+  padding: 0 0.04em;
+}
+
+/* The marker's dot before the name: the spot where the dog was seen. */
+.site-name::before {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: var(--mark);
+  box-shadow: 0 0 0 2px var(--ink);
+  transform: translateY(-0.08em);
+}
+
+.nav {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-6);
 }
 
-.photos li {
-  display: grid;
-  gap: var(--space-1);
-  justify-items: start;
+.nav a {
+  display: inline-block;
+  padding: var(--space-1) 0.1em;
+  font-family: var(--font-label);
+  font-stretch: 88%;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-decoration: none;
+  /* The marker is drawn across the lower half of the word, and only the current page has it. */
+  background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 78% / 0 0.5em;
+  transition: background-size var(--quick) ease;
 }
 
-.photos img {
-  width: 6rem;
-  height: 6rem;
-  object-fit: cover;
+.nav a:hover {
+  background-size: 100% 0.14em;
+  background-position: 0 92%;
+  background-image: linear-gradient(var(--ink), var(--ink));
+}
+
+.nav a[aria-current="page"] {
+  font-weight: 700;
+  background-image: linear-gradient(var(--mark), var(--mark));
+  background-size: 100% 0.5em;
+  background-position: 0 78%;
+}
+
+.page {
+  flex: 1;
+  width: 100%;
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-12) var(--gutter) var(--space-16);
+}
+
+.page:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.site-footer {
+  border-top: 1px solid var(--hair);
+}
+
+.site-footer p {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-4) var(--gutter) var(--space-6);
+  color: var(--ink-soft);
+}
+
+.lead {
+  font-family: var(--font-display);
+  font-size: 1.3125rem;
+  line-height: 1.4;
+  max-width: 44rem;
+  margin-bottom: var(--space-6);
+}
+
+.note {
+  color: var(--ink-soft);
+}
+
+/* The line that must not be missed: gone over with the marker. */
+.standing-note {
+  max-width: 46rem;
+  margin: var(--space-5) 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.standing-note__text {
+  padding: 0.1em 0.3em;
+  background: var(--mark);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.back {
+  margin: calc(var(--space-4) * -1) 0 var(--space-8);
+}
+
+/* A section's heading, under an ink rule. */
+.section-title {
+  margin: var(--space-12) 0 var(--space-5);
+  padding-top: var(--space-4);
+  border-top: var(--line-ink) solid var(--ink);
+}
+
+/* Buttons. Ink is the one that does the page's main thing; the outlined one takes the marker
+   under the pointer; the plain one is a word you can press. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding: 0 var(--space-5);
+  border: var(--line-ink) solid var(--ink);
   border-radius: var(--radius);
-  border: 1px solid var(--color-border);
+  background: var(--ink);
+  color: var(--well);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--quick) ease,
+    color var(--quick) ease,
+    transform calc(var(--quick) / 2) ease;
 }
 
-.dog-item__actions {
+.button:hover {
+  background: #3a3833;
+  border-color: #3a3833;
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+}
+
+.button .icon {
+  flex: none;
+  transition: transform var(--quick) ease;
+}
+
+.button--primary {
+  min-height: 3.5rem;
+  padding: 0 var(--space-8);
+  font-size: 1.125rem;
+}
+
+.button--primary:hover:not(:disabled) .icon {
+  transform: translateX(3px);
+}
+
+.button--quiet {
+  background: transparent;
+  color: var(--ink);
+}
+
+.button--quiet:hover:not(:disabled) {
+  background: var(--mark);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.button--small {
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  font-size: var(--size-small);
+}
+
+.button--danger,
+.button--danger:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--well);
+}
+
+.button--danger:hover {
+  filter: brightness(0.9);
+}
+
+/* A word you can press: for the small things beside a row. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.25rem;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-small);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  background: var(--mark);
+}
+
+.text-button--danger {
+  color: var(--danger);
+}
+
+.text-button--danger:hover {
+  background: var(--danger-soft);
+}
+
+/* A small ink-edged word: a state, a kind. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1em 0.5em 0.05em;
+  border: var(--line-ink) solid var(--ink);
+  border-radius: var(--radius);
+  font-family: var(--font-label);
+  font-stretch: 88%;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tag--solid {
+  background: var(--ink);
+  color: var(--well);
+}
+
+.tag--quiet {
+  border-color: var(--edge);
+  color: var(--ink-soft);
+}
+
+.tag--danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* What the page says back: something saved, something loading, something wrong, nothing yet. */
+
+.status {
+  margin: 0;
+}
+
+/* Kept in the page when empty, so a screen reader hears what is added to it. */
+.status:not(:empty) {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  font-weight: 600;
+}
+
+.status:not(:empty)::before {
+  content: "";
+  flex: none;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: var(--mark);
+  box-shadow: 0 0 0 var(--line-ink) var(--ink);
+  transform: translateY(-0.05em);
+}
+
+.status:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+[aria-busy="true"] {
+  color: var(--ink-soft);
+  font-family: var(--font-display);
+  font-size: var(--size-lead);
+  font-style: italic;
+}
+
+p[role="alert"] {
+  max-width: 46rem;
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--danger);
+  background: var(--danger-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.empty {
+  max-width: 46rem;
+  padding: var(--space-5) 0 var(--space-5) var(--space-5);
+  border-left: 4px solid var(--hair);
+  color: var(--ink-soft);
+}
+
+.empty > p:first-child {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--size-h3);
+  line-height: 1.3;
+  margin-bottom: var(--space-2);
+}
+
+.empty > p:last-child {
+  margin-bottom: 0;
+}
+
+/* The owner's words about Jill, at the foot of the home screen, set like a dedication. */
+.memorial {
+  max-width: 38rem;
+  margin: var(--space-16) auto 0;
+  padding-top: var(--space-8);
+  border-top: 3px double var(--ink);
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--size-lead);
+  line-height: 1.6;
+}
+
+.memorial h2 {
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.75rem;
+  margin-bottom: var(--space-4);
+}
+
+.memorial p:last-child {
+  margin-bottom: 0;
+}
+
+/* The row of saved dogs: a name, where it stands, and what can be done with it. */
+
+.dog-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--hair);
+}
+
+.dog-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.dog-row__what {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.dog-row__photo {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  border: var(--line-ink) solid var(--ink);
+  border-radius: var(--radius);
+}
+
+/* A dog with no photo: the empty mount. */
+.dog-row__photo--none {
+  border-color: var(--hair);
+  background: repeating-linear-gradient(-45deg, var(--wash) 0 6px, transparent 6px 12px);
+}
+
+.dog-row__words {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  width: 100%;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.dog-row__words strong {
+  font-family: var(--font-display);
+  font-size: var(--size-h3);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.dog-row__where {
+  color: var(--ink-soft);
+}
+
+.dog-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-3);
+}
+
+@media (max-width: 44rem) {
+  .dog-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dog-row__actions {
+    justify-content: flex-start;
+    margin-left: calc(var(--space-1) * -1);
+  }
 }
 
 @media (max-width: 30rem) {
-  h1 {
-    font-size: 1.5rem;
-  }
-
   .page {
-    padding-top: var(--space-4);
+    padding-top: var(--space-8);
   }
 
-  .dog-form fieldset {
-    padding: var(--space-2) var(--space-3) var(--space-3);
+  .site-header__inner {
+    padding-top: var(--space-3);
+  }
+
+  .nav {
+    gap: 0 var(--space-4);
+  }
+
+  .nav a {
+    font-size: 0.8125rem;
+    letter-spacing: 0.07em;
+  }
+
+  .button--primary {
+    width: 100%;
+  }
+}
+
+/* Every short move on the site runs for `--quick`. For a person who asked for less motion it is
+   no time at all; the two longer animations (the photo being read) turn themselves off. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --quick: 0s;
   }
 }

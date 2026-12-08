@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
@@ -31,6 +31,18 @@ export function renderAt(path: string) {
       <App />
     </Router>,
   )
+}
+
+/**
+ * Says when the dog was last seen the way a person does: yesterday, from the calendar's own
+ * button, and a typed time. Yesterday is always in the past, whatever the clock says.
+ */
+export function seenYesterdayAt(time: string) {
+  fireEvent.click(screen.getByLabelText('Day'))
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Choose a day' })).getByRole('button', { name: 'Yesterday' }),
+  )
+  fireEvent.change(screen.getByLabelText('Time'), { target: { value: time } })
 }
 
 export const listing = (id: number, extra: Record<string, unknown> = {}) => ({

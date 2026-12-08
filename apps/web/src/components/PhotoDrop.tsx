@@ -1,5 +1,6 @@
 import { MAX_PHOTO_BYTES, PHOTO_TYPES } from '@jillandseek/core'
 import { type DragEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { Icon } from './Icon.tsx'
 
 // The drop area (#60): one photo of the missing dog, dropped onto it or chosen through it. It is
 // a real file input inside its label, restyled, so the keyboard, the screen reader and the phone's
@@ -126,50 +127,43 @@ export function PhotoDrop({
             {reading && <span className="photo-drop__scan" aria-hidden="true" />}
           </div>
         )}
-        {!locked && (
-          <label className="photo-drop__target" htmlFor={id}>
-            <input
-              ref={input}
-              id={id}
-              className="photo-drop__input"
-              type="file"
-              accept={TYPES.join(',')}
-              onChange={(e) => take([...(e.target.files ?? [])])}
-              aria-labelledby={titleId}
-              aria-describedby={[hintId, noteId, problem !== null && problemId].filter(Boolean).join(' ')}
-              aria-invalid={problem !== null || undefined}
-            />
-            {!has && (
-              <svg className="photo-drop__icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-                <path
-                  d="M17 10l-3 5H8a4 4 0 0 0-4 4v18a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4V19a4 4 0 0 0-4-4h-6l-3-5H17z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
+        {(!locked || file !== null) && (
+          <div className="photo-drop__bar">
+            {!locked && (
+              <label className="photo-drop__target" htmlFor={id}>
+                <input
+                  ref={input}
+                  id={id}
+                  className="photo-drop__input"
+                  type="file"
+                  accept={TYPES.join(',')}
+                  onChange={(e) => take([...(e.target.files ?? [])])}
+                  aria-labelledby={titleId}
+                  aria-describedby={[hintId, noteId, problem !== null && problemId].filter(Boolean).join(' ')}
+                  aria-invalid={problem !== null || undefined}
                 />
-                <circle cx="24" cy="27" r="7.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
-              </svg>
+                {!has && <Icon name="plus" size={28} />}
+                <span className="photo-drop__title" id={titleId}>
+                  {has ? 'Replace the photo' : 'Photo of the dog'}
+                </span>
+                {!has && <span className="photo-drop__sub">Drop a photo here, or choose one</span>}
+              </label>
             )}
-            <span className="photo-drop__title" id={titleId}>
-              {has ? 'Replace the photo' : 'Photo of the dog'}
-            </span>
-            {!has && <span className="photo-drop__sub">Drop a photo here, or choose one</span>}
-          </label>
-        )}
-        {file !== null && (
-          <button
-            type="button"
-            className="button button--quiet photo-drop__remove"
-            onClick={() => {
-              setProblem(null)
-              onChange(null)
-              // The field stays in the page, so the focus goes back to it and is not lost.
-              input.current?.focus()
-            }}
-          >
-            Remove<span className="visually-hidden"> the photo</span>
-          </button>
+            {file !== null && (
+              <button
+                type="button"
+                className="text-button photo-drop__remove"
+                onClick={() => {
+                  setProblem(null)
+                  onChange(null)
+                  // The field stays in the page, so the focus goes back to it and is not lost.
+                  input.current?.focus()
+                }}
+              >
+                Remove<span className="visually-hidden"> the photo</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
       <p id={hintId} className="field__hint">

@@ -18,6 +18,13 @@ const REASON_WORDS: Record<NonNullable<Source['blockedReason']>, string> = {
   robots: 'its robots rules say no',
 }
 
+/** How each status is drawn: a quiet word when all is well, the danger colour when it is not. */
+const STATUS_TAGS: Record<Source['status'], string> = {
+  active: 'source__status',
+  blocked: 'source__status source__status--blocked',
+  retired: 'source__status source__status--retired',
+}
+
 const when = (moment: string) => `${moment.slice(0, 10)} ${moment.slice(11, 16)} UTC`
 
 function statusText(s: Source): string {
@@ -61,7 +68,7 @@ export function Sources() {
       {load.state === 'ready' && load.data.items.length > 0 && (
         <>
           <Coverage sources={load.data.items} />
-          <p className="note">
+          <p className="note sweep-note">
             {lastSweep === null
               ? 'No sweep has run yet.'
               : `Last sweep ${when(lastSweep.startedAt)}: ${lastSweep.counts.sourcesRead} of ${lastSweep.counts.sourcesDue} due sources read, ${lastSweep.counts.listingsNew} new listings, ${lastSweep.errors.length} errors.`}
@@ -80,26 +87,36 @@ export function Sources() {
                 </tr>
               </thead>
               <tbody>
-                {load.data.items.map((s) => (
-                  <tr key={s.id}>
-                    <td>
-                      <a href={s.url} rel="noreferrer noopener" target="_blank" referrerPolicy="no-referrer">
-                        {s.name}
-                        <span className="visually-hidden"> (opens in a new tab)</span>
-                      </a>
-                    </td>
-                    <td>{s.region}</td>
-                    <td>{ACCESS_WORDS[s.access]}</td>
-                    <td>{s.lastReadAt === null ? 'Never' : when(s.lastReadAt)}</td>
-                    <td>
-                      {statusText(cleared.has(s.id) ? { ...s, status: 'active' } : s)}
-                      {s.status === 'blocked' && !cleared.has(s.id) && (
-                        <ClearBlock source={s} onCleared={() => setCleared(new Set([...cleared, s.id]))} />
-                      )}
-                    </td>
-                    <td>{load.data.listingCounts[s.id] ?? 0}</td>
-                  </tr>
-                ))}
+                {load.data.items.map((s) => {
+                  const now = cleared.has(s.id) ? { ...s, status: 'active' as const } : s
+                  return (
+                    <tr key={s.id} className={`source source--${s.access}`}>
+                      <th scope="row">
+                        <a href={s.url} rel="noreferrer noopener" target="_blank" referrerPolicy="no-referrer">
+                          {s.name}
+                          <span className="visually-hidden"> (opens in a new tab)</span>
+                        </a>
+                      </th>
+                      {/* `data-label` names the column where a narrow screen stacks the row. */}
+                      <td data-label="Covers">{s.region}</td>
+                      <td data-label="Access" className="source__access">
+                        {ACCESS_WORDS[s.access]}
+                      </td>
+                      <td data-label="Last read" className="source__when">
+                        {s.lastReadAt === null ? 'Never' : when(s.lastReadAt)}
+                      </td>
+                      <td data-label="Status">
+                        <span className={STATUS_TAGS[now.status]}>{statusText(now)}</span>
+                        {s.status === 'blocked' && !cleared.has(s.id) && (
+                          <ClearBlock source={s} onCleared={() => setCleared(new Set([...cleared, s.id]))} />
+                        )}
+                      </td>
+                      <td data-label="Listings" className="source__count">
+                        {load.data.listingCounts[s.id] ?? 0}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -131,15 +148,15 @@ function ClearBlock({ source: s, onCleared }: { source: Source; onCleared: () =>
       <p>Check the site's robots rules and terms first: a site's "no" is final.</p>
       {asking ? (
         <p className="clear-block__actions">
-          <button type="button" className="button" onClick={clear}>
+          <button type="button" className="button button--small" onClick={clear}>
             Yes, clear the block for {s.name}
           </button>
-          <button type="button" className="button button--quiet" onClick={() => setAsking(false)}>
+          <button type="button" className="button button--quiet button--small" onClick={() => setAsking(false)}>
             Keep it blocked
           </button>
         </p>
       ) : (
-        <button type="button" className="button button--quiet" onClick={() => setAsking(true)}>
+        <button type="button" className="button button--quiet button--small" onClick={() => setAsking(true)}>
           Clear the block<span className="visually-hidden"> for {s.name}</span>
         </button>
       )}

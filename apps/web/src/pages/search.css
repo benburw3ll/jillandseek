@@ -1,86 +1,161 @@
-/* The search screen (#62): the photo drop, the fields, what a photo filled in and the results,
-   designed as one piece. Tokens come from styles.css. No control is left looking like a browser
-   default, and every one keeps its label, its keyboard use and a visible focus ring. */
+/* The dog's form, on the search screen and on the edit page: the photo in its frame on the left,
+   the fields on the right under ruled headings, and the results below. On a narrow screen it is
+   one column, the photo first. Tokens come from styles.css, the controls from controls.css. */
 
-.search-title:focus {
-  outline: none;
-}
-
-.dog-form.dog-form--search {
-  max-width: none;
-  gap: var(--space-6);
-}
-
-.search__top {
+.dog-form {
   display: grid;
-  gap: var(--space-6);
-  align-items: stretch;
+  gap: var(--space-5);
 }
 
-@media (min-width: 52rem) {
-  .search__top {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+.composer {
+  display: grid;
+  gap: var(--space-8) var(--space-10);
+  align-items: start;
+}
+
+.composer__fields {
+  display: grid;
+  gap: var(--space-10);
+  min-width: 0;
+}
+
+@media (min-width: 46rem) {
+  .composer {
+    grid-template-columns: minmax(15rem, 5fr) minmax(0, 8fr);
+  }
+
+  /* The photo stays in view while the fields beside it are filled in. */
+  .composer > .photo-drop-wrap,
+  .composer > .composer__photos {
+    position: sticky;
+    top: var(--space-6);
   }
 }
 
-/* The photo drop */
+/* A group of fields: an ink rule, its heading under it, then the fields. */
+
+.group {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  border: 0;
+  border-top: var(--line-ink) solid var(--ink);
+}
+
+/* A legend sits on the border by default; floated, it becomes the group's heading under it. */
+.group > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: var(--size-h2);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.group > legend + * {
+  clear: both;
+}
+
+.field-row--wide {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.choices {
+  display: grid;
+  gap: var(--space-5);
+}
+
+/* What is wrong, said once at the top, each line a way to the field. */
+.problems {
+  max-width: 46rem;
+  padding: var(--space-4) var(--space-5);
+  border-left: 4px solid var(--danger);
+  background: var(--danger-soft);
+}
+
+.problems:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--mark);
+}
+
+.problems h2 {
+  font-size: var(--size-h3);
+  margin-bottom: var(--space-2);
+}
+
+.problems ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.problems li {
+  font-weight: 600;
+}
+
+/* The photo's frame. Empty, it is a white mount with four ink corners, and the whole of it
+   opens the picker; holding a photo, it shows it whole-width with its two actions under it. */
 
 .photo-drop-wrap {
   display: grid;
-  /* The area takes the height the card beside it has; its notes sit under it. */
-  grid-template-rows: 1fr;
-  grid-auto-rows: auto;
   gap: var(--space-2);
   min-width: 0;
 }
 
 .photo-drop {
+  --corner: 1.75rem;
+  --stroke: 2.5px;
   position: relative;
   display: grid;
-  place-items: center;
-  gap: var(--space-3);
-  min-height: 15rem;
-  padding: var(--space-6);
-  border: 2px dashed var(--color-control);
-  border-radius: var(--radius-lg);
-  background: radial-gradient(120% 90% at 50% 0%, var(--color-accent-soft), transparent 70%), var(--color-surface);
-  color: var(--color-accent);
-  text-align: center;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    box-shadow 0.15s ease;
+  background:
+    linear-gradient(var(--ink), var(--ink)) top left / var(--corner) var(--stroke) no-repeat,
+    linear-gradient(var(--ink), var(--ink)) top left / var(--stroke) var(--corner) no-repeat,
+    linear-gradient(var(--ink), var(--ink)) top right / var(--corner) var(--stroke) no-repeat,
+    linear-gradient(var(--ink), var(--ink)) top right / var(--stroke) var(--corner) no-repeat,
+    linear-gradient(var(--ink), var(--ink)) bottom left / var(--corner) var(--stroke) no-repeat,
+    linear-gradient(var(--ink), var(--ink)) bottom left / var(--stroke) var(--corner) no-repeat,
+    linear-gradient(var(--ink), var(--ink)) bottom right / var(--corner) var(--stroke) no-repeat,
+    linear-gradient(var(--ink), var(--ink)) bottom right / var(--stroke) var(--corner) no-repeat,
+    var(--well);
+  transition: background-color var(--quick) ease;
 }
 
-.photo-drop:hover,
-.photo-drop--over {
-  border-color: var(--color-accent);
+.photo-drop:not(.photo-drop--has) {
+  aspect-ratio: 4 / 5;
+  max-height: 30rem;
+  width: 100%;
 }
 
-.photo-drop--over {
-  border-style: solid;
-  background: var(--color-accent-soft);
-  box-shadow: 0 0 0 4px var(--color-accent-soft);
+.photo-drop:not(.photo-drop--has):hover {
+  background-color: var(--mark-soft);
 }
 
-/* The label fills the whole area while it is empty, so a click anywhere opens the picker. */
-.photo-drop__target {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
+.photo-drop--over,
+.photo-drop--over:not(.photo-drop--has):hover {
+  --corner: 100%;
+  background-color: var(--mark);
 }
 
+/* The label fills the whole frame while it is empty, so a click anywhere opens the picker. */
 .photo-drop:not(.photo-drop--has) .photo-drop__target {
   position: absolute;
   inset: 0;
+  display: grid;
   place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
   padding: var(--space-6);
-  border-radius: inherit;
+  text-align: center;
+  cursor: pointer;
 }
 
 /* The file input stays in the page and focusable; only its looks are replaced. */
-.photo-drop__input {
+.photo-drop__input,
+.photos__input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -93,41 +168,46 @@
 }
 
 .photo-drop__target:has(.photo-drop__input:focus-visible) {
-  outline: 3px solid var(--color-focus);
+  outline: 2.5px solid var(--ink);
   outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--mark);
 }
 
-.photo-drop__icon {
-  width: 3.25rem;
-  height: 3.25rem;
+.photo-drop:not(.photo-drop--has) .photo-drop__target .icon {
+  box-sizing: content-box;
+  padding: var(--space-3);
+  margin-bottom: var(--space-2);
+  border: var(--line-ink) solid var(--ink);
+  border-radius: 50%;
+  background: var(--mark);
 }
 
 .photo-drop__title {
-  font-size: var(--font-size-lead);
-  font-weight: 700;
-  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--size-h2);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
 }
 
 .photo-drop__sub {
-  color: var(--color-muted);
+  max-width: 13rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
 }
 
+/* Holding a photo */
+
 .photo-drop--has {
-  grid-template-columns: 1fr;
-  place-items: stretch;
-  padding: var(--space-3);
-  border-style: solid;
-  border-width: 1px;
-  border-color: var(--color-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-1);
+  background: none;
 }
 
 .photo-drop__preview {
   position: relative;
   overflow: hidden;
-  border-radius: calc(var(--radius-lg) - var(--space-2));
-  background: var(--color-bg);
+  border: var(--line-ink) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--wash);
 }
 
 .photo-drop__preview img,
@@ -135,71 +215,71 @@
   display: grid;
   place-items: center;
   width: 100%;
-  height: 16rem;
+  aspect-ratio: 4 / 5;
+  max-height: 30rem;
   object-fit: cover;
-  color: var(--color-muted);
+  color: var(--ink-soft);
+}
+
+.photo-drop__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0 0 calc(var(--space-1) * -1);
 }
 
 .photo-drop.photo-drop--has .photo-drop__target {
-  display: inline-grid;
-  justify-self: start;
-  padding: var(--space-2) var(--space-4);
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1px var(--color-control);
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.photo-drop--has .photo-drop__target:hover {
+  background: var(--mark);
 }
 
 .photo-drop--has .photo-drop__title {
-  font-size: var(--font-size-body);
-  font-weight: 600;
-  color: var(--color-accent);
+  font-family: var(--font-text);
+  font-size: var(--size-small);
+  letter-spacing: 0;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 
-.photo-drop--has {
-  grid-template-areas:
-    "preview preview"
-    "replace remove";
-  grid-template-columns: auto 1fr;
-  align-items: center;
-}
-
-.photo-drop--has .photo-drop__preview {
-  grid-area: preview;
-}
-
-.photo-drop__remove {
-  justify-self: start;
-}
-
-/* While the photo is read, a soft band moves across it. Still, when motion is not wanted. */
+/* While the photo is read, a band of the marker moves down it. Still, when motion is not wanted. */
 .photo-drop__scan {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 55%) 50%, transparent 70%);
-  background-size: 250% 100%;
-  animation: photo-scan 1.6s linear infinite;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22%;
+  background: linear-gradient(to bottom, transparent, rgb(255 216 61 / 55%));
+  border-bottom: 2px solid var(--mark);
+  animation: photo-scan 1.5s ease-in-out infinite alternate;
 }
 
 @keyframes photo-scan {
   from {
-    background-position: 120% 0;
+    transform: translateY(-100%);
   }
   to {
-    background-position: -120% 0;
+    transform: translateY(455%);
   }
-}
-
-.photo-note {
-  max-width: 34rem;
 }
 
 .read-note {
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-  font-size: var(--font-size-small);
+  border-left: 4px solid var(--ink);
+  background: var(--well);
+  font-size: var(--size-small);
   font-weight: 600;
+  line-height: 1.45;
 }
 
 .read-note:empty {
@@ -209,13 +289,13 @@
 .read-note--busy::before {
   content: "";
   display: inline-block;
-  width: 0.75rem;
-  height: 0.75rem;
+  width: 0.7rem;
+  height: 0.7rem;
   margin-right: var(--space-2);
   border: 2px solid currentcolor;
   border-right-color: transparent;
   border-radius: 50%;
-  vertical-align: -0.1em;
+  vertical-align: -0.08em;
   animation: read-spin 0.8s linear infinite;
 }
 
@@ -225,158 +305,105 @@
   }
 }
 
-/* A field the photo filled, until the owner changes it. */
-.field__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-}
+/* The edit page's photos: a tile each, and a tile that adds. */
 
-.from-photo {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
-  border-radius: 999px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-.from-photo::before {
-  content: "";
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--color-accent);
-}
-
-/* The town field's own list */
-
-.town {
-  position: relative;
-}
-
-.town__list {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + var(--space-1));
-  left: 0;
-  right: 0;
+.photos {
+  list-style: none;
   margin: 0;
-  padding: var(--space-1);
-  max-height: 18rem;
-  overflow-y: auto;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-2);
-}
-
-.town__option {
-  padding: var(--space-2) var(--space-3);
-  border-radius: calc(var(--radius) - 2px);
-  cursor: pointer;
-}
-
-.town__option:hover {
-  background: var(--color-bg);
-}
-
-.town__option--active {
-  background: var(--color-accent);
-  color: var(--color-accent-text);
-}
-
-.town__option--active:hover {
-  background: var(--color-accent);
-}
-
-/* Short choices as a row of buttons */
-
-.choices {
+  padding: 0;
   display: grid;
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--space-3);
 }
 
-@media (min-width: 52rem) {
-  .choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .choices > :last-child {
-    grid-column: 1 / -1;
-  }
-}
-
-/* A choice's row of buttons is as wide as its options, not as wide as its column. */
-.choices .field {
-  justify-items: start;
-}
-
-.field__label {
-  font-weight: 600;
-}
-
-.choice {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 3px;
-  border-radius: calc(var(--radius) + 3px);
-  background: var(--color-track);
-  box-shadow: inset 0 0 0 1px var(--color-control);
-  max-width: 100%;
-}
-
-.choice__option {
+.photos__item {
   position: relative;
-  display: grid;
-  cursor: pointer;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: var(--line-ink) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--wash);
 }
 
-.choice__input {
-  position: absolute;
-  inset: 0;
+.photos__item img {
+  display: block;
   width: 100%;
   height: 100%;
-  margin: 0;
-  opacity: 0;
+  object-fit: cover;
+}
+
+.photos__item > span:not(.photos__state) {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: var(--space-2);
+  font-size: var(--size-small);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.photos__state {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0.15em var(--space-2);
+  background: var(--mark);
+  border-top: var(--line-ink) solid var(--ink);
+  font-family: var(--font-label);
+  font-stretch: 88%;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.photos__remove {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: var(--line-ink) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--well);
+  color: var(--ink);
   cursor: pointer;
 }
 
-.choice__text {
+.photos__remove:hover {
+  background: var(--mark);
+}
+
+.photos__item--add {
+  border-style: dashed;
+  background: var(--well);
+}
+
+.photos__add {
   display: grid;
-  place-items: center;
-  min-height: 2.5rem;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius);
-  color: var(--color-text);
-  font-weight: 500;
-  transition:
-    background-color 0.12s ease,
-    color 0.12s ease,
-    box-shadow 0.12s ease;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  height: 100%;
+  padding: var(--space-2);
+  font-size: var(--size-small);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
 }
 
-.choice__option:hover .choice__text {
-  background: rgb(255 255 255 / 70%);
+.photos__add:has(.photos__input:focus-visible) {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--mark);
 }
 
-.choice__input:checked + .choice__text {
-  background: var(--color-accent);
-  color: var(--color-accent-text);
-  font-weight: 700;
-  box-shadow: var(--shadow-1);
-}
-
-.choice__input:focus-visible + .choice__text {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
+.photos__item--add:hover {
+  background: var(--mark-soft);
 }
 
 /* The buttons under the form, and the results under them */
@@ -385,67 +412,48 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-3) var(--space-4);
 }
 
 .results {
-  margin-top: var(--space-8);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--color-border);
+  margin-top: var(--space-12);
+  padding-top: var(--space-8);
+  border-top: 3px double var(--ink);
   scroll-margin-top: var(--space-4);
+}
+
+.results[hidden] {
+  display: none;
 }
 
 .results:focus {
   outline: none;
+  box-shadow: none;
 }
 
-.results:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: var(--space-2);
-  border-radius: var(--radius);
-}
-
-@media (max-width: 30rem) {
-  .photo-drop {
-    min-height: 12rem;
+@media (max-width: 46rem) {
+  .photo-drop:not(.photo-drop--has) {
+    aspect-ratio: 16 / 10;
   }
 
   .photo-drop__preview img,
   .photo-drop__no-preview {
-    height: 13rem;
+    aspect-ratio: 4 / 3;
   }
+}
 
-  .choices .field {
-    justify-items: stretch;
-  }
-
-  .choice {
-    display: flex;
-  }
-
-  .choice__option {
-    flex: 1 1 auto;
-  }
-
-  .choice__text {
-    padding: 0 var(--space-2);
-  }
-
+@media (max-width: 30rem) {
   .form-actions .button {
     flex: 1 1 100%;
-    text-align: center;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .photo-drop,
-  .choice__text {
-    transition: none;
-  }
-
   .photo-drop__scan {
     animation: none;
-    background: rgb(255 255 255 / 35%);
+    height: 100%;
+    border-bottom: 0;
+    background: rgb(255 216 61 / 30%);
   }
 
   .read-note--busy::before {

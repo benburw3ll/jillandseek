@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { renderAt } from '../test/render.tsx'
+import { dayOf, shortDay } from '../components/days.ts'
+import { renderAt, seenYesterdayAt } from '../test/render.tsx'
 
 // Find a dog (#17), now the home screen's search (#59): /find lands on it. The dog is made up; the
 // town is a public Census name.
@@ -42,6 +43,9 @@ function api(answer: (method: string, path: string, body: unknown) => unknown) {
   return calls
 }
 
+/** The moment a request's body says the dog was last seen. */
+const seenIn = (body: unknown) => new Date((body as { lastSeenAt: string }).lastSeenAt)
+
 describe('Find a dog', () => {
   it('names what to fix, in a focused summary, before anything is sent', async () => {
     const calls = api((m, p) => (m === 'GET' && p === '/api/dogs' ? { items: [] } : undefined))
@@ -64,7 +68,7 @@ describe('Find a dog', () => {
     renderAt('/find')
     fireEvent.change(screen.getByLabelText('Label (optional)'), { target: { value: 'Zorbulon' } })
     fireEvent.change(screen.getByLabelText('Minnesota town'), { target: { value: 'ada' } })
-    fireEvent.change(screen.getByLabelText('Date and time'), { target: { value: '2026-01-10T06:00' } })
+    seenYesterdayAt('6:00 am')
     fireEvent.change(screen.getByLabelText('Breed words'), { target: { value: 'Zorbulon Hound, mix' } })
     fireEvent.click(within(screen.getByLabelText('Size')).getByLabelText('Small'))
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
@@ -78,7 +82,31 @@ describe('Find a dog', () => {
       traits: { breeds: ['Zorbulon Hound', 'mix'], size: 'small', sex: 'unknown' },
     })
     expect(post?.body).not.toHaveProperty('lat')
+    // The day and the time go as one moment: six in the morning, yesterday, on this computer's clock.
+    const sent = seenIn(post?.body)
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
+    expect(dayOf(sent)).toBe(dayOf(yesterday))
+    expect([sent.getHours(), sent.getMinutes()]).toEqual([6, 0])
     expect(calls.every((c) => c.path.startsWith('/api/'))).toBe(true)
+  })
+
+  it('asks for the time when only the day is given, and saves nothing', async () => {
+    const calls = api((m, p) => (m === 'GET' && p === '/api/dogs' ? { items: [] } : undefined))
+    renderAt('/find')
+    fireEvent.change(screen.getByLabelText('Minnesota town'), { target: { value: 'Ada' } })
+    fireEvent.click(screen.getByLabelText('Day'))
+    fireEvent.click(screen.getByRole('button', { name: 'Yesterday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    const summary = await screen.findByRole('alert')
+    expect(summary.textContent).toContain('Give the date and time')
+    expect(summary.textContent).not.toContain('Pick the town')
+    // The time is the field that is marked, and the problem's link goes to it.
+    expect(screen.getByLabelText('Time').getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByLabelText('Day').hasAttribute('data-invalid')).toBe(false)
+    fireEvent.click(within(summary).getByRole('link', { name: /Give the date and time/ }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Time'))
+    expect(calls.filter((c) => c.method !== 'GET')).toEqual([])
   })
 
   it('lists missing and found dogs, and marks one found', async () => {
@@ -116,6 +144,25 @@ describe('Find a dog', () => {
     expect(patch?.body).not.toHaveProperty('lastSeenAt')
   })
 
+  it('shows the saved moment as a day and a time, and sends it again once the time is changed', async () => {
+    const calls = api((m, p) => {
+      if (p === '/api/dogs/7') return dog()
+      if (m === 'GET' && p === '/api/dogs') return { items: [] }
+      return undefined
+    })
+    renderAt('/find/7')
+    const time = (await screen.findByLabelText('Time')) as HTMLInputElement
+    const seen = new Date(T0)
+    expect(screen.getByLabelText('Day').textContent).toBe(shortDay(dayOf(seen)))
+    expect(time.value).not.toBe('')
+    fireEvent.change(time, { target: { value: '7:15 am' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+    const sent = seenIn(calls.find((c) => c.method === 'PATCH')?.body)
+    expect(dayOf(sent)).toBe(dayOf(seen))
+    expect([sent.getHours(), sent.getMinutes()]).toEqual([7, 15])
+  })
+
   it('after a failed photo, saving again retries the photo on the same dog and never makes a second', async () => {
     let photoTries = 0
     const calls = api((m, p) => {
@@ -128,7 +175,7 @@ describe('Find a dog', () => {
     })
     renderAt('/find')
     fireEvent.change(screen.getByLabelText('Minnesota town'), { target: { value: 'Ada' } })
-    fireEvent.change(screen.getByLabelText('Date and time'), { target: { value: '2026-01-10T06:00' } })
+    seenYesterdayAt('6:00 am')
     const photo = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'zorbulon.png', { type: 'image/png' })
     fireEvent.change(screen.getByLabelText('Photo of the dog'), { target: { files: [photo] } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
