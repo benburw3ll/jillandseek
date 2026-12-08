@@ -5,6 +5,7 @@ import { Link, useLocation } from 'wouter'
 const NAV = [
   { href: '/', label: 'Find a dog' },
   { href: '/listings', label: 'Listings' },
+  { href: '/lost-posts', label: 'Lost posts' },
   { href: '/sources', label: 'Sources' },
 ]
 

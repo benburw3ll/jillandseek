@@ -57,6 +57,18 @@ export const registryEntries: SourceEntryInput[] = [
       "The stray list on 24PetConnect. On 2026-11-26 the page showed one tab, the strays, and no list of residents' found dogs.",
   },
   {
+    id: 'macc-found-by-residents',
+    name: 'Minneapolis Animal Care and Control: dogs found by residents',
+    url: 'https://24petconnect.com/MACCFoundPets?at=DOG',
+    region: 'Minneapolis',
+    listingKinds: ['found'],
+    access: 'link',
+    checkedOn: '2026-12-07',
+    checkNote:
+      'The same host as the stray list, whose robots file (none, 404) and terms were checked on 2026-11-26. On 2026-12-07 the list page answered a plain request with no bot check. It is not read yet: its cards carry other fields than the stray list (a colour and the days since the dog was found, no weight, age or intake date), so it needs its own parser first (#31).',
+    notes: "Dogs found by residents and held at the finders' homes. The city's find-a-lost-pet page links it.",
+  },
+  {
     id: 'animal-humane-society',
     name: 'Animal Humane Society',
     url: 'https://www.animalhumanesociety.org/',
@@ -156,9 +168,24 @@ export const registryEntries: SourceEntryInput[] = [
     region: 'national',
     listingKinds: ['lost', 'found'],
     access: 'link',
-    checkedOn: '2026-11-26',
+    checkedOn: '2026-12-07',
     checkNote:
-      'Robots allow everything for the generic agent. Its terms were not read and its listing pages not tried, so it stays a link.',
+      'Robots allow everything for the generic agent. Its terms of use (last updated 2025-10-24) license personal use, forbid getting information by any means the site does not itself provide, and forbid any other use of its content without its written permission. Its search page loads its reports by script. So it is not read unless Pet FBI says yes in writing.',
+    notes:
+      "The database Lost Dogs of America and its state pages send people to; Helping Lost Pets merged into it. Asking for permission is the owner's step.",
+  },
+  {
+    id: 'nokill-network',
+    name: 'nØkill Network: lost and found, Minnesota',
+    url: 'https://www.nokillnetwork.org/lostandfound/minnesota/',
+    region: 'national',
+    listingKinds: ['lost', 'found'],
+    access: 'link',
+    checkedOn: '2026-12-07',
+    checkNote:
+      "Robots allow the generic agent, except /api/, /account/, /admin/ and filtered views. Its developers page, which documents its API, answered the app's own User-Agent with 403, so the site is not read (#50). Its terms page was not reached.",
+    notes:
+      'The 2026-11-27 research found a documented read-only API of lost and found reports here. Where its reports come from is not named.',
   },
   {
     id: 'facebook-groups',
@@ -189,8 +216,9 @@ export const registryEntries: SourceEntryInput[] = [
     region: 'Twin Cities metro',
     listingKinds: ['lost', 'found'],
     access: 'link',
-    checkedOn: '2026-11-26',
-    checkNote: 'Robots disallow a few paths (replies and flags), not the listing pages. Its terms were not checked.',
+    checkedOn: '2026-12-07',
+    checkNote:
+      'Robots disallow a few paths (replies and flags), not the listing pages. Its terms of use forbid collecting its content by robots, scripts, scrapers or any automated means, so it is not read.',
   },
   {
     id: 'reddit',

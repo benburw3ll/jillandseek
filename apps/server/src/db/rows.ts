@@ -22,6 +22,9 @@ export function transaction<T>(db: DatabaseSync, work: () => T): T {
 }
 
 /** The number of rows in one of the app's tables. */
-export function countRows(db: DatabaseSync, table: 'sources' | 'sweeps' | 'listings' | 'dogs' | 'matches'): number {
+export function countRows(
+  db: DatabaseSync,
+  table: 'sources' | 'sweeps' | 'listings' | 'dogs' | 'matches' | 'pairs',
+): number {
   return (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
 }

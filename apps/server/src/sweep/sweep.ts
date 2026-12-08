@@ -39,8 +39,8 @@ export function dueCollectors(deps: Pick<SweepDeps, 'repo' | 'collectors' | 'now
 
 /**
  * Runs one sweep and returns its id, or null when no source was due: a tick with nothing due
- * writes no sweeps row and starts no matching. After a sweep that read at least one source,
- * every missing dog is matched again (#19).
+ * writes no sweeps row and starts no matching or pairing. After a sweep that read at least one
+ * source, every missing dog is matched again (#19), then every lost post is paired (ADR-0008).
  */
 export async function runSweep(deps: SweepDeps): Promise<number | null> {
   const started = deps.now()
@@ -93,7 +93,8 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
     )
   }
   // The listings are stored before matching starts, so a failed matching run loses nothing: the
-  // last good matches stay, and the next sweep or a dog's save runs it again.
+  // last good matches stay, and the next sweep or a dog's save runs it again. Pairing runs after
+  // it, on its own: a failed pairing keeps the last pairs and never touches the dogs' matches.
   if (counts.sourcesRead > 0) {
     const t0 = Date.now()
     try {
@@ -101,6 +102,15 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
       deps.log(`sweep: id=${id} matched dogs=${r.dogs} failed=${r.failed} ms=${Date.now() - t0}`)
     } catch {
       deps.log(`sweep: id=${id} matching failed code=match-error`)
+    }
+    const t1 = Date.now()
+    try {
+      const p = deps.repo.pairLostListings(deps.now().toISOString())
+      deps.log(
+        `sweep: id=${id} paired lost=${p.lostPosts} compared=${p.compared} kept=${p.kept} failed=${p.failed} ms=${Date.now() - t1}`,
+      )
+    } catch {
+      deps.log(`sweep: id=${id} pairing failed code=pair-error`)
     }
   }
   return id
