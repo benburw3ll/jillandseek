@@ -5,8 +5,9 @@ import { distanceKm } from '../towns.ts'
 import type { Age, PlacePrecision, Sex, Size } from '../traits.ts'
 import { readBreeds, readColors } from './words.ts'
 
-// The matcher (#19): one listing scored against one dog, as a ranking and never an
-// identification (ADR-0001 point 3). Pure: no I/O, no clock reads, no model calls (ADR-0006).
+// The matcher (#19): one listing scored against one search, as a ranking and never an
+// identification (ADR-0001 point 3). A search is a dog the owner entered, or a lost post searched
+// against the other listings (ADR-0008). Pure: no I/O, no clock reads, no model calls (ADR-0006).
 //
 // Each part adds evidence. A part that agrees adds points, one that contradicts takes some away,
 // and a part that is unknown on either side adds nothing: exactly the same as not comparing it
@@ -17,8 +18,11 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 /** How long a source keeps a stray after its listing leaves, in days, unless the caller says. */
 export const KEEPS_STRAYS_DAYS = 7
-/** A post dated this little before the last-seen time is not set aside: dates are often day-only. */
-const BEFORE_GRACE_MS = DAY_MS
+/**
+ * A post dated this many days or less before the last-seen time is not set aside, unless the
+ * caller says: dates are often day-only.
+ */
+const BEFORE_GRACE_DAYS = 1
 
 /** The most points each part can add. Contradictions take away less than agreement adds. */
 const WEIGHT = {
@@ -73,10 +77,27 @@ export type Scored = {
   setAside: SetAsideReason | null
 }
 
+/**
+ * What a listing is scored against: the only parts of a dog the matcher reads. A `Dog` is one,
+ * and a lost post makes one (`searchOfLostPost`).
+ */
+export type Search = Pick<Dog, 'lastSeenAt' | 'lat' | 'lon' | 'placePrecision' | 'traits'>
+
 export type ScoreOptions = {
   /** How long the listing's source keeps a stray, in days. */
   keepsStraysDays?: number
+  /** How long before the search's time a listing may be dated without being set aside, in days. 1 unless said. */
+  beforeGraceDays?: number
+  /**
+   * The search was built from a lost post (ADR-0008 point 3): its time is when the post was
+   * written, not when anyone saw the dog, so the reasons name the lost post and never say
+   * "last seen".
+   */
+  lostPost?: boolean
 }
+
+/** How a scoring reads: the grace before the search's time, and whose search it is. */
+type How = { graceMs: number; lostPost: boolean }
 
 type Part = { points: number; reason: string | null }
 
@@ -85,6 +106,14 @@ const AGE_ORDER: Record<Age, number> = { puppy: 0, young: 1, adult: 2, senior: 3
 
 function pronoun(sex: Sex): string {
   return sex === 'female' ? 'she' : sex === 'male' ? 'he' : 'the dog'
+}
+
+/**
+ * The search's time, as a reason names it: "she was last seen" for a dog, "the lost post" for a
+ * lost post. A lost post's own sex never makes a pronoun.
+ */
+function searchTime(search: Search, how: How): string {
+  return how.lostPost ? 'the lost post' : `${pronoun(search.traits.sex)} was last seen`
 }
 
 function capital(text: string): string {
@@ -119,44 +148,55 @@ function verb(listing: Listing): string {
 /** When the listing says it happened: when it was posted, or first read when it gives no date. */
 const listingTime = (l: Listing) => Date.parse(l.postedAt ?? l.firstSeenAt)
 
-function timePart(dog: Dog, listing: Listing): Part {
-  const gap = listingTime(listing) - Date.parse(dog.lastSeenAt)
+function timePart(search: Search, listing: Listing, how: How): Part {
+  const gap = listingTime(listing) - Date.parse(search.lastSeenAt)
   // Dated before the dog went missing: set aside, and its own reason says so.
-  if (gap < -BEFORE_GRACE_MS) return { points: 0, reason: null }
-  const who = pronoun(dog.traits.sex)
+  if (gap < -how.graceMs) return { points: 0, reason: null }
   // A post with no date of its own is not compared on time: when a sweep first read it says
   // nothing about when the dog was found or seen.
   if (listing.postedAt === null) return { points: 0, reason: 'The post gives no date, so time was not compared' }
+  // Dated a little before the search's time, inside the grace, keeps full points.
   const after = Math.max(0, gap)
   // Decays over weeks: a post two weeks after the dog went missing keeps about half its points.
   // A much later one takes a little away (down to -lateOff), so a post with no date never ranks
   // below a late one.
   const points = WEIGHT.time * Math.exp(-after / (20 * DAY_MS)) - WEIGHT.lateOff
+  const mark = searchTime(search, how)
+  // More than a day before is only reached with a grace longer than a day (a lost post's search).
   const when =
-    after < DAY_MS ? `within a day of when ${who} was last seen` : `${span(after)} after ${who} was last seen`
+    gap < -DAY_MS
+      ? `${span(-gap)} before ${mark}`
+      : after < DAY_MS
+        ? `within a day of ${how.lostPost ? mark : `when ${mark}`}`
+        : `${span(after)} after ${mark}`
   return { points, reason: `Posted ${when}` }
 }
 
-function distancePart(dog: Dog, listing: Listing): Part {
-  if (dog.lat === null || dog.lon === null) {
+function distancePart(search: Search, listing: Listing, how: How): Part {
+  if (search.lat === null || search.lon === null) {
     return {
       points: 0,
-      reason: `Where ${pronoun(dog.traits.sex)} was last seen can't be placed on a map, so distance was not compared`,
+      reason: how.lostPost
+        ? 'The lost post gives no place that can be placed on a map, so distance was not compared'
+        : `Where ${pronoun(search.traits.sex)} was last seen can't be placed on a map, so distance was not compared`,
     }
   }
   if (listing.lat === null || listing.lon === null) {
     return { points: 0, reason: 'The post gives no place that can be placed on a map, so distance was not compared' }
   }
-  const km = distanceKm({ lat: dog.lat, lon: dog.lon }, { lat: listing.lat, lon: listing.lon })
-  const slack = SLACK_KM[dog.placePrecision] + SLACK_KM[listing.placePrecision]
+  const km = distanceKm({ lat: search.lat, lon: search.lon }, { lat: listing.lat, lon: listing.lon })
+  const slack = SLACK_KM[search.placePrecision] + SLACK_KM[listing.placePrecision]
   // Decays with kilometres: about half the points at 15 km past the slack. A far place takes a
   // little away (down to -farOff), so a listing with no place never ranks below a far one.
   const points = WEIGHT.distance * Math.exp(-Math.max(0, km - slack) / 22) - WEIGHT.farOff
   const where = km < 1 ? 'less than 1 km' : `${Math.round(km)} km`
-  return { points, reason: `${verb(listing)} ${where} from where ${pronoun(dog.traits.sex)} was last seen` }
+  const from = how.lostPost
+    ? 'where the lost post says the dog went missing'
+    : `where ${pronoun(search.traits.sex)} was last seen`
+  return { points, reason: `${verb(listing)} ${where} from ${from}` }
 }
 
-function breedPart(dog: Dog, listing: Listing): Part {
+function breedPart(dog: Search, listing: Listing): Part {
   const mine = readBreeds(dog.traits.breeds)
   const theirs = readBreeds(listing.traits.breeds)
   const said = listing.traits.breeds.join(', ')
@@ -178,7 +218,7 @@ function breedPart(dog: Dog, listing: Listing): Part {
   }
 }
 
-function colorPart(dog: Dog, listing: Listing): Part {
+function colorPart(dog: Search, listing: Listing): Part {
   const mine = readColors(dog.traits.colors)
   const theirs = readColors(listing.traits.colors)
   const said = listing.traits.colors.join(', ')
@@ -217,18 +257,18 @@ function orderedPart(
 const SEX_ORDER: Record<Sex, number> = { male: 0, female: 1, unknown: -1 }
 
 function setAsideOf(
-  dog: Dog,
+  search: Search,
   listing: Listing,
   now: number,
   keepsDays: number,
+  how: How,
 ): { why: SetAsideReason; reason: string } | null {
-  const who = pronoun(dog.traits.sex)
   if (listing.species === 'other') {
     return { why: 'not-a-dog', reason: 'Set aside: the post is about an animal that is not a dog' }
   }
-  const before = Date.parse(dog.lastSeenAt) - listingTime(listing)
-  if (before > BEFORE_GRACE_MS) {
-    return { why: 'before-missing', reason: `Set aside: dated ${span(before)} before ${who} was last seen` }
+  const before = Date.parse(search.lastSeenAt) - listingTime(listing)
+  if (before > how.graceMs) {
+    return { why: 'before-missing', reason: `Set aside: dated ${span(before)} before ${searchTime(search, how)}` }
   }
   if (listing.kind === 'lost') {
     return { why: 'lost-post', reason: 'Set aside: a post about a lost dog, not one that was found or seen' }
@@ -246,19 +286,24 @@ function setAsideOf(
 }
 
 /**
- * Scores one listing against one dog at `now` (the caller's clock). Every listing gets a result:
- * a low band never hides a listing, and a set-aside one keeps its reason and is still shown.
+ * Scores one listing against one search (a dog, or a lost post's search) at `now` (the caller's
+ * clock). Every listing gets a result: a low band never hides a listing, and a set-aside one
+ * keeps its reason and is still shown.
  */
-export function scoreListing(dog: Dog, listing: Listing, now: string, options: ScoreOptions = {}): Scored {
+export function scoreListing(search: Search, listing: Listing, now: string, options: ScoreOptions = {}): Scored {
   const nowMs = Date.parse(now)
   const keepsDays = options.keepsStraysDays ?? KEEPS_STRAYS_DAYS
-  const t = dog.traits
+  const how: How = {
+    graceMs: (options.beforeGraceDays ?? BEFORE_GRACE_DAYS) * DAY_MS,
+    lostPost: options.lostPost ?? false,
+  }
+  const t = search.traits
   const l = listing.traits
   const parts: Part[] = [
-    distancePart(dog, listing),
-    timePart(dog, listing),
-    breedPart(dog, listing),
-    colorPart(dog, listing),
+    distancePart(search, listing, how),
+    timePart(search, listing, how),
+    breedPart(search, listing),
+    colorPart(search, listing),
     orderedPart('Size', t.size, l.size, SIZE_ORDER, WEIGHT.size, WEIGHT.sizeOff, true),
     orderedPart('Sex', t.sex, l.sex, SEX_ORDER, WEIGHT.sex, WEIGHT.sexOff, false),
     orderedPart('Age', t.age, l.age, AGE_ORDER, WEIGHT.age, WEIGHT.ageOff, true),
@@ -276,7 +321,7 @@ export function scoreListing(dog: Dog, listing: Listing, now: string, options: S
     .map(([name]) => name as string)
   if (unstated.length > 0) reasons.push(capital(`${unstated.join(', ')} not given in the post, so not compared`))
 
-  const aside = setAsideOf(dog, listing, nowMs, keepsDays)
+  const aside = setAsideOf(search, listing, nowMs, keepsDays, how)
   if (aside !== null) return { score, band: 'weak', reasons: [aside.reason, ...reasons], setAside: aside.why }
   const band: Band = evidence >= STRONG_AT ? 'strong' : evidence >= POSSIBLE_AT ? 'possible' : 'weak'
   return { score, band, reasons, setAside: null }
