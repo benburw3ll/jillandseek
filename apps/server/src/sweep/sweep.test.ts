@@ -167,6 +167,58 @@ describe('the sweep', () => {
     expect(s.lines.some((l) => l.includes('code=match-error'))).toBe(true)
   })
 
+  it('pairs every lost post after a sweep that read a source, and not after a tick with nothing due', async () => {
+    const s = setup([['Z-1', 'Z-2']])
+    const board = {
+      id: 'example-board',
+      name: 'Example Board',
+      url: 'https://board.example.com/',
+      region: 'Zorbulon County',
+      listingKinds: ['lost' as const],
+      access: 'link' as const,
+    }
+    s.store.repo.syncSources([entry, board])
+    s.store.repo.upsertListing(
+      {
+        sourceId: 'example-board',
+        sourceKey: 'L-1',
+        url: 'https://board.example.com/L-1',
+        kind: 'lost',
+        species: 'dog',
+        postedAt: new Date(T0 - 24 * 60 * MIN).toISOString(),
+      },
+      new Date(T0).toISOString(),
+    )
+    expect(s.store.repo.listPairs().lastRun).toBeNull()
+    await s.sweep()
+    expect(s.store.repo.listPairs().lastRun).toEqual({
+      ranAt: new Date(T0).toISOString(),
+      lostPosts: 1,
+      compared: 2,
+      kept: 0,
+    })
+    expect(s.lines.some((l) => /^sweep: id=\d+ paired lost=1 compared=2 kept=0 failed=0 ms=\d+$/.test(l))).toBe(true)
+
+    s.advance(10 * MIN)
+    expect(await s.sweep()).toBeNull()
+    expect(s.store.repo.listPairs().lastRun?.ranAt).toBe(new Date(T0).toISOString())
+  })
+
+  it('keeps the sweep and the dogs’ matches when pairing fails', async () => {
+    const s = setup([['Z-1']])
+    const made = s.store.repo.createDog(
+      { lastSeenAt: new Date(T0 - 2 * 24 * 60 * MIN).toISOString(), lastSeenTown: 'Example Town' },
+      new Date(T0).toISOString(),
+    )
+    s.store.repo.pairLostListings = () => {
+      throw new Error('made-up failure')
+    }
+    expect(await s.sweep()).not.toBeNull()
+    expect(s.store.repo.listMatches(made.id)).toHaveLength(1)
+    expect(s.lines.some((l) => /^sweep: id=\d+ matched dogs=1 failed=0/.test(l))).toBe(true)
+    expect(s.lines.some((l) => /^sweep: id=\d+ pairing failed code=pair-error$/.test(l))).toBe(true)
+  })
+
   it('reads a source the owner cleared at its next due sweep, and refuses an unknown or unblocked one (#35)', async () => {
     const s = setup([['Z-1']])
     await s.sweep()
