@@ -37,7 +37,7 @@ describe('Home', () => {
     renderAt('/')
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const names = [...nav.querySelectorAll('a')].map((a) => a.textContent)
-    expect(names).toEqual(['Find a dog', 'Listings', 'Sources'])
+    expect(names).toEqual(['Find a dog', 'Listings', 'Lost posts', 'Sources'])
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Find a dog')
   })
 })

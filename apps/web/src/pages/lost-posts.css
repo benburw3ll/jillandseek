@@ -1,0 +1,72 @@
+/* The Lost posts page (ADR-0008). The design tokens come from styles.css, the listing cards from
+   sources-pages.css, and the band and reasons from dog-page.css. */
+
+.pairs {
+  list-style: none;
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  display: grid;
+  gap: var(--space-6);
+}
+
+.pair {
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+
+/* The two listings side by side on a wide screen, the lost post first. */
+.pair__listings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.pair__side {
+  min-width: 0;
+}
+
+.pair__label {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.pair__card {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* In a pair, each card puts its photo above its facts, so the two photos sit side by side. */
+.pair .listing-card {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.pair .listing-card__photo img,
+.pair .listing-card__no-photo {
+  width: 100%;
+  height: 12rem;
+}
+
+.pair .match__reasons {
+  margin-bottom: 0;
+}
+
+/* On a phone the two listings stack, the lost post on top. */
+@media (max-width: 40rem) {
+  .pair {
+    padding: var(--space-3);
+  }
+
+  .pair__listings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
