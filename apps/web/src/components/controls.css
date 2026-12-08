@@ -465,6 +465,12 @@
   cursor: pointer;
 }
 
+/* The last key keeps its own width, so one that wraps onto a row by itself is a key and not a
+   bar across the slot. The keys before it still fill their rows. */
+.choice__option:last-child {
+  flex-grow: 0;
+}
+
 .choice__input {
   position: absolute;
   inset: 0;
