@@ -11,7 +11,7 @@ export function FindDog({ id }: { id: number }) {
   const [, navigate] = useLocation()
   return (
     <>
-      <h1>Edit a dog</h1>
+      <h1 data-kicker="Mission file">Edit a dog</h1>
       <p className="back">
         <Link href="/">Back to the search and your dogs</Link>
       </p>

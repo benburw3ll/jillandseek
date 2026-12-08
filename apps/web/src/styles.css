@@ -1,37 +1,65 @@
-/* The design base. The look is a printed notice: paper, ink and one marker pen. White is kept
-   for what you type in or press, rules stand where boxes would, and the marker says "this one".
-   Fonts are the computer's own (nothing is fetched from outside), text meets AA contrast, and
-   the keyboard focus is always drawn. */
+/* The design base. The look is a mission console: a black ground with blue in it, glass panels
+   with cut corners, and one signal blue that runs from deep to lit. Lines are one pixel, corners
+   are cut at 45 degrees, and a glow means "this one" or "the keyboard is here". Fonts are the
+   computer's own (nothing is fetched from outside), text meets AA contrast on the dark ground,
+   and the keyboard focus is always drawn. */
+
+/* Registered as colours, so a frame's edge and fill can fade from one state to the next. */
+@property --edge {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --fill {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  --paper: #f4f2ec;
-  --well: #ffffff;
-  --wash: #e9e6dc;
-  --ink: #181714;
-  --ink-soft: #55524a;
-  /* A control's own edge where it is not ink: 3:1 against the paper and the well. */
-  --edge: #85817a;
-  --hair: #d3cfc3;
-  --mark: #ffd83d;
-  --mark-soft: #fff2b0;
-  --danger: #a4271b;
-  --danger-soft: #f6e1dc;
-  --shadow-pop: 0 14px 34px rgb(24 23 20 / 18%), 0 2px 6px rgb(24 23 20 / 10%);
+  /* The ground and the glass over it. */
+  --void: #02050b;
+  --deep: #060d1b;
+  --panel: rgb(13 30 66 / 34%);
+  --slot: rgb(3 10 26 / 66%);
+  --pop: rgb(4 11 26 / 93%);
 
-  /* Headings are a book face, labels a signage face, and the rest the system's text face. */
-  --font-display: "Sitka Display", "Sitka Heading", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --font-banner: "Sitka Banner", "Sitka Display", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  /* The words. `--ink` is for words on a lit fill. */
+  --text: #e9f2ff;
+  --text-soft: #a3b8d6;
+  --text-dim: #7b93b8;
+  --ink: #021022;
+
+  /* The signal: one blue, from deep to lit, and the lines drawn with it. */
+  --blue: #3d9bff;
+  --blue-deep: #1a6dff;
+  --cyan: #62dcff;
+  --lit: #c2efff;
+  --line: rgb(92 160 255 / 30%);
+  --line-soft: rgb(92 160 255 / 15%);
+  --line-strong: rgb(104 190 255 / 68%);
+  --tint: rgb(61 155 255 / 12%);
+  --glow: rgb(48 150 255 / 55%);
+  --danger: #ff6177;
+  --danger-line: rgb(255 97 119 / 60%);
+  --danger-soft: rgb(255 70 100 / 13%);
+
+  /* Headings are a signage face, labels and readouts a fixed-width one, the rest the system's. */
+  --font-display:
+    Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
   --font-text: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-label: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
 
   --size-small: 0.875rem;
   --size-body: 1rem;
   --size-lead: 1.125rem;
-  --size-h3: 1.25rem;
-  --size-h2: 1.625rem;
-  --size-h1: clamp(2.25rem, 1.6rem + 3vw, 3.5rem);
-  --line: 1.55;
+  --size-h3: 1.0625rem;
+  --size-h2: 1.375rem;
+  --size-h1: clamp(2rem, 1.5rem + 2.4vw, 3.25rem);
+  --line-height: 1.55;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -44,23 +72,83 @@
   --space-12: 3rem;
   --space-16: 4rem;
 
-  --radius: 2px;
-  --line-ink: 1.5px;
+  /* How deep a corner is cut, and the colour of a frame's line, unless the frame says otherwise. */
+  --cut: 12px;
+  --edge: var(--line);
   --control: 2.875rem;
-  /* How long a hover, a press or a list opening takes. */
+  --header: 4rem;
+  /* How long a hover, a press or a list opening takes, and whether the loops run. */
   --quick: 0.13s;
-  --content-width: 68rem;
+  --motion: running;
+  --content-width: 72rem;
   --gutter: clamp(1rem, 4vw, 2.5rem);
 }
 
+/* A frame with cut corners is drawn inside its own clip: the straight sides by an inset shadow,
+   each cut by a stroke along it. These are declared on every element, so each resolves with that
+   element's own `--cut` and `--edge`. */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+
+  --stroke-tl:
+    linear-gradient(
+      to bottom right,
+      transparent calc(50% - 0.5px),
+      var(--edge) calc(50% - 0.5px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    )
+    top left / var(--cut) var(--cut) no-repeat;
+  --stroke-br:
+    linear-gradient(
+      to bottom right,
+      transparent calc(50% - 1px),
+      var(--edge) calc(50% - 1px) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    )
+    bottom right / var(--cut) var(--cut) no-repeat;
+  --stroke-tr:
+    linear-gradient(
+      to bottom left,
+      transparent calc(50% - 0.5px),
+      var(--edge) calc(50% - 0.5px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    )
+    top right / var(--cut) var(--cut) no-repeat;
+  --stroke-bl:
+    linear-gradient(
+      to bottom left,
+      transparent calc(50% - 1px),
+      var(--edge) calc(50% - 1px) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    )
+    bottom left / var(--cut) var(--cut) no-repeat;
+  --clip-tl-br: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  --clip-tr-bl: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
+  --clip-br: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+  --clip-tr: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
 }
 
 html {
-  background: var(--paper);
+  background: var(--void);
+  scrollbar-color: rgb(92 160 255 / 45%) transparent;
+  /* The header stays at the top, so a thing scrolled to or focused stops under it. */
+  scroll-padding-top: calc(var(--header) + var(--space-4));
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -70,13 +158,41 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--paper);
-  color: var(--ink);
+  color: var(--text);
   font-family: var(--font-text);
   font-size: var(--size-body);
-  line-height: var(--line);
+  line-height: var(--line-height);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* The ground, fixed behind everything: three glows, a coarse grid over a fine one, darker edges. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 85% at 50% 45%, transparent 55%, rgb(0 0 0 / 62%) 100%),
+    radial-gradient(48rem 30rem at 10% -8%, rgb(24 96 255 / 32%), transparent 70%),
+    radial-gradient(40rem 34rem at 104% 30%, rgb(0 150 255 / 15%), transparent 70%),
+    radial-gradient(46rem 30rem at 38% 112%, rgb(20 70 220 / 22%), transparent 70%),
+    linear-gradient(rgb(92 160 255 / 9%) 1px, transparent 1px) 0 0 / 240px 240px,
+    linear-gradient(90deg, rgb(92 160 255 / 9%) 1px, transparent 1px) 0 0 / 240px 240px,
+    linear-gradient(rgb(92 160 255 / 4%) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgb(92 160 255 / 4%) 1px, transparent 1px) 0 0 / 48px 48px,
+    var(--void);
+}
+
+/* Scan lines over the whole screen, faint enough to leave the words alone. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgb(150 200 255 / 2.5%) 0 1px, transparent 1px 3px);
 }
 
 #root {
@@ -85,9 +201,37 @@ body {
   flex: 1;
 }
 
+/* When the site opens, one beam passes down the screen. It rests above the screen, out of sight,
+   before and after, and for a person who asked for less motion it never leaves there. */
+#root::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 90;
+  height: 28vh;
+  border-bottom: 1px solid var(--cyan);
+  background: linear-gradient(to bottom, transparent, rgb(98 220 255 / 4%) 60%, rgb(98 220 255 / 22%));
+  transform: translateY(-101%);
+  animation: boot-scan 1.1s ease-in 0.15s 1 backwards var(--motion);
+  pointer-events: none;
+}
+
+@keyframes boot-scan {
+  from {
+    opacity: 1;
+    transform: translateY(-101%);
+  }
+  to {
+    opacity: 0.4;
+    transform: translateY(100vh);
+  }
+}
+
 ::selection {
-  background: var(--mark);
-  color: var(--ink);
+  background: rgb(61 155 255 / 45%);
+  color: #fff;
 }
 
 h1,
@@ -95,16 +239,37 @@ h2,
 h3 {
   font-family: var(--font-display);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  text-transform: uppercase;
   text-wrap: balance;
 }
 
+/* A page's title: its words lit, over a rule that starts bright and runs out. */
 h1 {
-  font-family: var(--font-banner);
+  margin: 0 0 var(--space-8);
+  padding-bottom: var(--space-4);
   font-size: var(--size-h1);
-  line-height: 1.04;
-  letter-spacing: -0.02em;
-  margin: 0 0 var(--space-6);
+  line-height: 1.05;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 28px rgb(48 150 255 / 50%);
+  background:
+    linear-gradient(var(--cyan), var(--cyan)) bottom left / 4.5rem 3px no-repeat,
+    repeating-linear-gradient(90deg, var(--line-strong) 0 1px, transparent 1px 7px) bottom right / 5.25rem 7px no-repeat,
+    linear-gradient(90deg, var(--line-strong), var(--line-soft) 70%, var(--line)) bottom left / 100% 1px no-repeat;
+}
+
+/* The small line over a title: which part of the console this is. It is decoration, so it is
+   kept out of the title's name. */
+h1[data-kicker]::before {
+  content: attr(data-kicker) " //" / "";
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.28em;
+  text-shadow: none;
 }
 
 h1:focus {
@@ -114,12 +279,14 @@ h1:focus {
 h2 {
   font-size: var(--size-h2);
   line-height: 1.2;
+  letter-spacing: 0.1em;
   margin: 0 0 var(--space-3);
 }
 
 h3 {
   font-size: var(--size-h3);
   line-height: 1.25;
+  letter-spacing: 0.12em;
   margin: 0 0 var(--space-2);
 }
 
@@ -127,26 +294,28 @@ p {
   margin: 0 0 var(--space-4);
 }
 
-/* A link is ink, underlined; the marker lands on it under the pointer. */
+/* A link is lit, with its line under it; under the pointer it glows. */
 a {
-  color: var(--ink);
+  color: var(--cyan);
   text-decoration-line: underline;
+  text-decoration-color: rgb(98 220 255 / 45%);
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
-  transition: background-color var(--quick) ease;
+  text-underline-offset: 0.22em;
+  transition:
+    color var(--quick) ease,
+    text-shadow var(--quick) ease;
 }
 
 a:hover {
-  background: var(--mark);
-  text-decoration-thickness: 2px;
+  color: var(--lit);
+  text-decoration-color: currentcolor;
+  text-shadow: 0 0 12px var(--glow);
 }
 
-/* The focus ring: the marker against the thing, ink around it, so it shows on any ground. */
+/* The focus ring: a lit box standing off the thing, like a lock on it. */
 :focus-visible {
-  outline: 2.5px solid var(--ink);
+  outline: 2px solid var(--cyan);
   outline-offset: 3px;
-  box-shadow: 0 0 0 3px var(--mark);
-  border-radius: var(--radius);
 }
 
 .visually-hidden {
@@ -161,27 +330,26 @@ a:hover {
   border: 0;
 }
 
-/* The small capital line: what kind of thing follows. */
+/* The small capital line: a readout's label. */
 .kicker {
-  font-family: var(--font-label);
-  font-stretch: 88%;
-  font-size: 0.8125rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.09em;
-  line-height: 1.3;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
   text-transform: uppercase;
 }
 
-/* The header: the name, the four pages, and a thick and a thin rule under them. */
+/* The header: a glass bar that stays at the top, the name with its reticle, and the four pages. */
 
 .skip-link {
   position: absolute;
   left: var(--space-2);
   top: -4rem;
-  z-index: 20;
+  z-index: 60;
   padding: var(--space-2) var(--space-3);
-  background: var(--ink);
-  color: var(--well);
+  background: var(--cyan);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -190,60 +358,77 @@ a:hover {
 }
 
 .site-header {
-  border-bottom: 3px solid var(--ink);
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: linear-gradient(to bottom, rgb(2 6 14 / 94%), rgb(3 9 20 / 76%));
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(150%);
 }
 
+/* The lit run along the header's lower edge. */
 .site-header::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -7px;
-  border-bottom: 1px solid var(--ink);
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan) 16%, var(--blue) 38%, transparent 72%);
 }
 
 .site-header__inner {
   max-width: var(--content-width);
+  min-height: var(--header);
   margin: 0 auto;
-  padding: var(--space-4) var(--gutter) var(--space-3);
+  padding: var(--space-2) var(--gutter);
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-8);
+  gap: var(--space-1) var(--space-8);
 }
 
 .site-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75em;
+  color: var(--text);
   font-family: var(--font-display);
-  font-size: 1.625rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
   line-height: 1.1;
   text-decoration: none;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .site-name:hover {
-  background: none;
+  color: #fff;
 }
 
 .site-name em {
-  font-weight: 400;
-  padding: 0 0.04em;
+  color: var(--blue);
+  font-style: normal;
+  font-weight: 300;
 }
 
-/* The marker's dot before the name: the spot where the dog was seen. */
+/* The reticle before the name: a ring, a cross through it, and the point it is on. */
 .site-name::before {
   content: "";
-  display: inline-block;
-  width: 0.5em;
-  height: 0.5em;
-  margin-right: 0.4em;
+  flex: none;
+  width: 1.7em;
+  height: 1.7em;
+  border: 1px solid var(--line-strong);
   border-radius: 50%;
-  background: var(--mark);
-  box-shadow: 0 0 0 2px var(--ink);
-  transform: translateY(-0.08em);
+  background:
+    radial-gradient(circle, var(--cyan) 0 15%, transparent 17%),
+    linear-gradient(var(--line-strong), var(--line-strong)) center / 100% 1px no-repeat,
+    linear-gradient(var(--line-strong), var(--line-strong)) center / 1px 100% no-repeat;
+  box-shadow:
+    0 0 14px var(--glow),
+    inset 0 0 8px rgb(48 150 255 / 45%);
 }
 
 .nav {
@@ -252,35 +437,56 @@ a:hover {
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-6);
+  gap: var(--space-1);
+  counter-reset: nav;
 }
 
+.nav li {
+  counter-increment: nav;
+}
+
+/* Each page is a numbered channel; the current one is lit along its foot. */
 .nav a {
-  display: inline-block;
-  padding: var(--space-1) 0.1em;
-  font-family: var(--font-label);
-  font-stretch: 88%;
-  font-size: 0.875rem;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.65em;
+  padding: 0.6rem 0.9rem 0.55rem;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  letter-spacing: 0.14em;
   text-decoration: none;
-  /* The marker is drawn across the lower half of the word, and only the current page has it. */
-  background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 78% / 0 0.5em;
-  transition: background-size var(--quick) ease;
+  text-transform: uppercase;
+  transition:
+    color var(--quick) ease,
+    background-color var(--quick) ease,
+    box-shadow var(--quick) ease;
+}
+
+.nav a::before {
+  content: counter(nav, decimal-leading-zero) / "";
+  color: var(--text-dim);
+  font-size: 0.6875rem;
 }
 
 .nav a:hover {
-  background-size: 100% 0.14em;
-  background-position: 0 92%;
-  background-image: linear-gradient(var(--ink), var(--ink));
+  background: var(--tint);
+  color: var(--text);
+  text-shadow: none;
 }
 
 .nav a[aria-current="page"] {
+  background: linear-gradient(to bottom, rgb(61 155 255 / 6%), rgb(61 155 255 / 26%));
+  box-shadow:
+    inset 0 -2px 0 var(--cyan),
+    inset 0 0 0 1px var(--line);
+  color: var(--lit);
   font-weight: 700;
-  background-image: linear-gradient(var(--mark), var(--mark));
-  background-size: 100% 0.5em;
-  background-position: 0 78%;
+}
+
+.nav a[aria-current="page"]::before {
+  color: var(--cyan);
 }
 
 .page {
@@ -288,105 +494,183 @@ a:hover {
   width: 100%;
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-12) var(--gutter) var(--space-16);
+  padding: var(--space-10) var(--gutter) var(--space-16);
 }
 
 .page:focus {
   outline: none;
-  box-shadow: none;
 }
 
+/* The foot: one status line. */
 .site-footer {
-  border-top: 1px solid var(--hair);
+  border-top: 1px solid var(--line-soft);
+  background: rgb(2 6 14 / 60%);
 }
 
 .site-footer p {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-4) var(--gutter) var(--space-6);
-  color: var(--ink-soft);
+  padding: var(--space-3) var(--gutter) var(--space-4);
+  color: var(--text-dim);
+}
+
+.site-footer p::before {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
+  animation: pulse 2.4s ease-in-out infinite var(--motion);
 }
 
 .lead {
-  font-family: var(--font-display);
-  font-size: 1.3125rem;
-  line-height: 1.4;
-  max-width: 44rem;
+  max-width: 46rem;
   margin-bottom: var(--space-6);
+  color: var(--text-soft);
+  font-size: var(--size-lead);
+  line-height: 1.5;
 }
 
 .note {
-  color: var(--ink-soft);
+  color: var(--text-soft);
 }
 
-/* The line that must not be missed: gone over with the marker. */
+/* The line that must not be missed: an advisory strip, hatched at its head. */
 .standing-note {
-  max-width: 46rem;
+  max-width: 48rem;
   margin: var(--space-5) 0;
-  color: var(--ink);
-  font-weight: 600;
 }
 
 .standing-note__text {
-  padding: 0.1em 0.3em;
-  background: var(--mark);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  display: block;
+  padding: var(--space-3) var(--space-4) var(--space-3) 3.25rem;
+  background:
+    repeating-linear-gradient(-45deg, var(--cyan) 0 5px, transparent 5px 11px) left / 2.25rem 100% no-repeat,
+    var(--tint);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text);
+  font-weight: 600;
 }
 
 .back {
   margin: calc(var(--space-4) * -1) 0 var(--space-8);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-/* A section's heading, under an ink rule. */
+/* A section's heading: a lit block, the words, and a line running out to the right. */
 .section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   margin: var(--space-12) 0 var(--space-5);
-  padding-top: var(--space-4);
-  border-top: var(--line-ink) solid var(--ink);
+  font-size: 1.125rem;
+  letter-spacing: 0.18em;
 }
 
-/* Buttons. Ink is the one that does the page's main thing; the outlined one takes the marker
-   under the pointer; the plain one is a word you can press. */
+.section-title::before {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 1.15em;
+  background: var(--cyan);
+  box-shadow: 0 0 12px var(--glow);
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 0 100%);
+}
+
+.section-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line-strong), transparent);
+}
+
+/* Buttons. Each is a pane of blue glass with two corners cut and a lit edge; it brightens and
+   glows under the pointer, and a sheen crosses it. The primary one is the largest and breathes;
+   the quiet one is nearly clear; the plain one is a word in brackets. */
 
 .button {
+  --cut: 10px;
+  --edge: var(--line-strong);
+  --fill: rgb(40 128 255 / 20%);
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--control);
-  padding: 0 var(--space-5);
-  border: var(--line-ink) solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--ink);
-  color: var(--well);
-  font: inherit;
-  font-size: 0.9375rem;
+  padding: 0 var(--space-6);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.2;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.16em;
   text-align: center;
   text-decoration: none;
+  text-shadow: 0 0 10px rgb(98 190 255 / 60%);
+  text-transform: uppercase;
   cursor: pointer;
   user-select: none;
   transition:
-    background-color var(--quick) ease,
+    --edge var(--quick) ease,
+    --fill var(--quick) ease,
     color var(--quick) ease,
+    filter var(--quick) ease,
     transform calc(var(--quick) / 2) ease;
 }
 
+/* The pane itself, behind the words. */
+.button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    var(--stroke-tl), var(--stroke-br), linear-gradient(to bottom, rgb(255 255 255 / 10%), transparent 55%), var(--fill);
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    inset 0 0 16px rgb(61 155 255 / 22%);
+  clip-path: var(--clip-tl-br);
+}
+
+/* The sheen: it waits off the left edge and crosses when the pointer arrives. */
+.button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(105deg, transparent 35%, rgb(190 235 255 / 32%) 50%, transparent 65%) no-repeat -130% 0 / 55% 100%;
+  clip-path: var(--clip-tl-br);
+  pointer-events: none;
+  transition: background-position calc(var(--quick) * 4) ease;
+}
+
 .button:hover {
-  background: #3a3833;
-  border-color: #3a3833;
+  --edge: var(--cyan);
+  --fill: rgb(48 140 255 / 38%);
+  color: #fff;
+  filter: drop-shadow(0 0 10px rgb(48 150 255 / 65%));
+}
+
+.button:hover::after {
+  background-position: 230% 0;
 }
 
 .button:active {
   transform: translateY(1px);
-}
-
-.button:disabled {
-  opacity: 0.5;
-  cursor: default;
-  transform: none;
+  filter: drop-shadow(0 0 4px rgb(48 150 255 / 65%));
 }
 
 .button .icon {
@@ -395,65 +679,122 @@ a:hover {
 }
 
 .button--primary {
-  min-height: 3.5rem;
-  padding: 0 var(--space-8);
-  font-size: 1.125rem;
+  --cut: 16px;
+  --edge: var(--cyan);
+  --fill: rgb(40 128 255 / 30%);
+  min-height: 3.75rem;
+  padding: 0 var(--space-10);
+  font-size: 1.0625rem;
+  letter-spacing: 0.28em;
+  animation: breathe 3s ease-in-out infinite var(--motion);
 }
 
-.button--primary:hover:not(:disabled) .icon {
-  transform: translateX(3px);
+.button--primary:hover {
+  --fill: rgb(48 140 255 / 48%);
+  animation: none;
+  filter: drop-shadow(0 0 16px rgb(60 170 255 / 80%));
+}
+
+.button--primary:hover .icon {
+  transform: translateX(4px);
 }
 
 .button--quiet {
-  background: transparent;
-  color: var(--ink);
+  --edge: var(--line);
+  --fill: rgb(40 128 255 / 6%);
+  color: var(--cyan);
+  text-shadow: none;
 }
 
-.button--quiet:hover:not(:disabled) {
-  background: var(--mark);
-  border-color: var(--ink);
-  color: var(--ink);
+.button--quiet:hover {
+  --edge: var(--cyan);
+  --fill: rgb(40 128 255 / 22%);
+  color: var(--lit);
 }
 
 .button--small {
+  --cut: 8px;
   min-height: 2.25rem;
-  padding: 0 var(--space-3);
-  font-size: var(--size-small);
+  padding: 0 var(--space-4);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
 }
 
 .button--danger,
 .button--danger:hover {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--well);
+  --edge: var(--danger);
+  --fill: rgb(255 70 100 / 22%);
+  color: #ffdfe3;
+  text-shadow: 0 0 10px rgb(255 97 119 / 60%);
 }
 
 .button--danger:hover {
-  filter: brightness(0.9);
+  --fill: rgb(255 70 100 / 40%);
+  filter: drop-shadow(0 0 10px rgb(255 70 100 / 60%));
 }
 
-/* A word you can press: for the small things beside a row. */
+/* A button that can't be pressed is dark: no glow, no sheen, no breath. */
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
+  transform: none;
+  animation: none;
+  /* The pointer passes through it, so it has no hover to answer with. */
+  pointer-events: none;
+}
+
+.button:disabled::after {
+  display: none;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 6px rgb(48 150 255 / 35%));
+  }
+  50% {
+    filter: drop-shadow(0 0 16px rgb(60 170 255 / 70%));
+  }
+}
+
+/* A word you can press, in brackets: for the small things beside a row. */
 .text-button {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 0.4em;
   min-height: 2.25rem;
-  padding: 0 var(--space-1);
+  padding: 0 0.35em;
   border: 0;
-  border-radius: var(--radius);
   background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--size-small);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
   font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+  text-transform: uppercase;
   cursor: pointer;
+  transition:
+    color var(--quick) ease,
+    background-color var(--quick) ease,
+    text-shadow var(--quick) ease;
+}
+
+.text-button::before {
+  content: "[" / "";
+  color: var(--text-dim);
+}
+
+.text-button::after {
+  content: "]" / "";
+  color: var(--text-dim);
 }
 
 .text-button:hover {
-  background: var(--mark);
+  background: var(--tint);
+  color: var(--lit);
+  text-shadow: 0 0 10px var(--glow);
 }
 
 .text-button--danger {
@@ -462,38 +803,62 @@ a:hover {
 
 .text-button--danger:hover {
   background: var(--danger-soft);
+  color: #ffc4cc;
+  text-shadow: 0 0 10px rgb(255 70 100 / 60%);
 }
 
-/* A small ink-edged word: a state, a kind. */
+/* A small plate with a state on it. A missing dog's is live: its light beats. A found dog's is lit. */
 .tag {
+  --cut: 6px;
+  --edge: var(--line-strong);
   display: inline-flex;
   align-items: center;
-  padding: 0.1em 0.5em 0.05em;
-  border: var(--line-ink) solid var(--ink);
-  border-radius: var(--radius);
-  font-family: var(--font-label);
-  font-stretch: 88%;
-  font-size: 0.75rem;
+  gap: 0.55em;
+  padding: 0.2em 0.8em 0.15em 0.65em;
+  background: var(--stroke-tl), var(--stroke-br), var(--tint);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: var(--clip-tl-br);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.09em;
-  line-height: 1.4;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
+.tag::before {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  border-radius: 50%;
+  background: currentcolor;
+  box-shadow: 0 0 8px currentcolor;
+  animation: pulse 2s ease-in-out infinite var(--motion);
+}
+
 .tag--solid {
-  background: var(--ink);
-  color: var(--well);
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 700;
 }
 
-.tag--quiet {
-  border-color: var(--edge);
-  color: var(--ink-soft);
+.tag--solid::before {
+  box-shadow: none;
+  animation: none;
 }
 
-.tag--danger {
-  border-color: var(--danger);
-  color: var(--danger);
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
 }
 
 /* What the page says back: something saved, something loading, something wrong, nothing yet. */
@@ -502,105 +867,190 @@ a:hover {
   margin: 0;
 }
 
-/* Kept in the page when empty, so a screen reader hears what is added to it. */
+/* Kept in the page when empty, so a screen reader hears what is added to it. Said like a line
+   on a terminal, with the cursor after it. */
 .status:not(:empty) {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
   margin: var(--space-4) 0;
-  font-weight: 600;
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--cyan);
+  background: var(--tint);
+  color: var(--lit);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.03em;
 }
 
 .status:not(:empty)::before {
+  content: ">" / "";
+  color: var(--cyan);
+}
+
+.status:not(:empty)::after {
   content: "";
   flex: none;
-  width: 0.55em;
-  height: 0.55em;
-  border-radius: 50%;
-  background: var(--mark);
-  box-shadow: 0 0 0 var(--line-ink) var(--ink);
-  transform: translateY(-0.05em);
+  align-self: center;
+  width: 0.5em;
+  height: 1em;
+  background: var(--cyan);
+  animation: blink 1.1s steps(2, jump-none) infinite var(--motion);
 }
 
 .status:focus {
   outline: none;
-  box-shadow: none;
 }
 
+@keyframes blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Something loading: its words, and a light running along a bar before them. */
 [aria-busy="true"] {
-  color: var(--ink-soft);
-  font-family: var(--font-display);
-  font-size: var(--size-lead);
-  font-style: italic;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+[aria-busy="true"]::before {
+  content: "";
+  flex: none;
+  width: 3rem;
+  height: 3px;
+  background:
+    linear-gradient(90deg, transparent, var(--cyan), transparent) no-repeat 0 0 / 50% 100%,
+    var(--line);
+  animation: loading 0.9s ease-in-out infinite alternate var(--motion);
+}
+
+@keyframes loading {
+  to {
+    background-position:
+      100% 0,
+      0 0;
+  }
 }
 
 p[role="alert"] {
-  max-width: 46rem;
+  max-width: 48rem;
   padding: var(--space-3) var(--space-4);
-  border-left: 4px solid var(--danger);
+  border-left: 3px solid var(--danger);
   background: var(--danger-soft);
-  color: var(--ink);
+  box-shadow: inset 0 0 0 1px rgb(255 97 119 / 25%);
+  color: #ffe3e7;
   font-weight: 600;
 }
 
+/* Nothing here yet: an unlit panel, dashed. */
 .empty {
-  max-width: 46rem;
-  padding: var(--space-5) 0 var(--space-5) var(--space-5);
-  border-left: 4px solid var(--hair);
-  color: var(--ink-soft);
+  max-width: 48rem;
+  padding: var(--space-5) var(--space-6);
+  border: 1px dashed var(--line);
+  background: rgb(13 30 66 / 20%);
+  color: var(--text-soft);
 }
 
 .empty > p:first-child {
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: var(--size-h3);
-  line-height: 1.3;
   margin-bottom: var(--space-2);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
 }
 
 .empty > p:last-child {
   margin-bottom: 0;
 }
 
-/* The owner's words about Jill, at the foot of the home screen, set like a dedication. */
+/* The owner's words about Jill, at the foot of the home screen. The console goes quiet here:
+   no capitals, no glow, one thin line and a point of light over them. */
 .memorial {
-  max-width: 38rem;
+  position: relative;
+  max-width: 40rem;
   margin: var(--space-16) auto 0;
-  padding-top: var(--space-8);
-  border-top: 3px double var(--ink);
-  text-align: center;
-  font-family: var(--font-display);
+  padding: var(--space-8) var(--space-4) 0;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-soft);
   font-size: var(--size-lead);
-  line-height: 1.6;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.memorial::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  background: var(--void);
+  box-shadow:
+    0 0 0 1px var(--line-strong),
+    0 0 12px var(--glow);
+  transform: translateX(-50%) rotate(45deg);
 }
 
 .memorial h2 {
-  font-style: italic;
-  font-weight: 400;
-  font-size: 1.75rem;
   margin-bottom: var(--space-4);
+  color: var(--text);
+  font-size: 1.5rem;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  text-transform: none;
 }
 
 .memorial p:last-child {
   margin-bottom: 0;
 }
 
-/* The row of saved dogs: a name, where it stands, and what can be done with it. */
+/* The saved dogs: a glass strip each, with a name, where it stands, and what can be done. */
 
 .dog-rows {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--hair);
+  display: grid;
+  gap: var(--space-3);
 }
 
 .dog-row {
+  --cut: 14px;
+  --edge: var(--line);
+  --fill: var(--panel);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2) var(--space-6);
-  padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--hair);
+  padding: var(--space-3) var(--space-5) var(--space-3) var(--space-4);
+  background:
+    var(--stroke-br),
+    linear-gradient(var(--blue), var(--blue)) left / 2px 100% no-repeat,
+    var(--fill);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: var(--clip-br);
+  transition:
+    --edge var(--quick) ease,
+    --fill var(--quick) ease;
+}
+
+.dog-row:hover {
+  --edge: var(--line-strong);
+  --fill: rgb(18 44 96 / 44%);
 }
 
 .dog-row__what {
@@ -611,18 +1061,17 @@ p[role="alert"] {
 }
 
 .dog-row__photo {
+  --cut: 9px;
   flex: none;
   width: 3.5rem;
   height: 3.5rem;
   object-fit: cover;
-  border: var(--line-ink) solid var(--ink);
-  border-radius: var(--radius);
+  clip-path: var(--clip-tl-br);
 }
 
-/* A dog with no photo: the empty mount. */
+/* A dog with no photo: an unlit square, hatched. */
 .dog-row__photo--none {
-  border-color: var(--hair);
-  background: repeating-linear-gradient(-45deg, var(--wash) 0 6px, transparent 6px 12px);
+  background: repeating-linear-gradient(-45deg, var(--line-soft) 0 5px, transparent 5px 11px), var(--slot);
 }
 
 .dog-row__words {
@@ -635,13 +1084,17 @@ p[role="alert"] {
 
 .dog-row__words strong {
   font-family: var(--font-display);
-  font-size: var(--size-h3);
+  font-size: 1.0625rem;
   font-weight: 600;
+  letter-spacing: 0.1em;
   line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
 }
 
 .dog-row__where {
-  color: var(--ink-soft);
+  color: var(--text-soft);
+  font-size: var(--size-small);
 }
 
 .dog-row__actions {
@@ -652,14 +1105,22 @@ p[role="alert"] {
   gap: var(--space-1) var(--space-3);
 }
 
-@media (max-width: 44rem) {
+@media (max-width: 46rem) {
+  /* On a narrow screen the header scrolls away with the page. */
+  html {
+    scroll-padding-top: var(--space-4);
+  }
+
+  .site-header {
+    position: static;
+  }
+
   .dog-row {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .dog-row__actions {
     justify-content: flex-start;
-    margin-left: calc(var(--space-1) * -1);
   }
 }
 
@@ -668,28 +1129,35 @@ p[role="alert"] {
     padding-top: var(--space-8);
   }
 
-  .site-header__inner {
-    padding-top: var(--space-3);
+  .site-name {
+    font-size: 1rem;
   }
 
   .nav {
-    gap: 0 var(--space-4);
+    gap: 0;
   }
 
   .nav a {
-    font-size: 0.8125rem;
-    letter-spacing: 0.07em;
+    padding: 0.5rem 0.55rem 0.45rem;
+    font-size: 0.6875rem;
+    letter-spacing: 0.1em;
+  }
+
+  .nav a::before {
+    display: none;
   }
 
   .button--primary {
     width: 100%;
+    padding: 0 var(--space-4);
   }
 }
 
-/* Every short move on the site runs for `--quick`. For a person who asked for less motion it is
-   no time at all; the two longer animations (the photo being read) turn themselves off. */
+/* Every short move on the site runs for `--quick`, and every loop asks `--motion` whether to
+   run. For a person who asked for less motion a move takes no time and the loops stand still. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --quick: 0s;
+    --motion: paused;
   }
 }

@@ -51,7 +51,7 @@ export function Sources() {
 
   return (
     <>
-      <h1>Sources</h1>
+      <h1 data-kicker="Registry">Sources</h1>
       {load.state === 'loading' && <p aria-busy="true">Loading sources…</p>}
       {load.state === 'error' && (
         <p role="alert">The sources could not be loaded. Check that Jill and Seek's server is running.</p>

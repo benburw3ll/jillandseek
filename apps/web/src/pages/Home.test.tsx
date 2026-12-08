@@ -32,6 +32,16 @@ describe('Home', () => {
     })
   })
 
+  it("keeps the small line over a title out of the title's words: the styles draw it from an attribute", () => {
+    fakeApi({ '/api/dogs': { items: [] } })
+    renderAt('/')
+    const title = screen.getByRole('heading', { level: 1 })
+    expect(title.textContent).toBe('Find a dog')
+    expect(title.getAttribute('data-kicker')).toBe('Mission')
+    // The numbers and brackets the styles add are not in the page either.
+    expect(screen.getByRole('navigation', { name: 'Main' }).textContent).toBe('Find a dogListingsLost postsSources')
+  })
+
   it('has the header and navigation, marking the current page', () => {
     fakeApi({})
     renderAt('/')

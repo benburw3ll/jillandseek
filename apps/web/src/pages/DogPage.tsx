@@ -151,7 +151,7 @@ export function DogResults({ id, embedded = false }: { id: number; embedded?: bo
 
   return (
     <>
-      <Title>{embedded ? `Listings for ${name}` : name}</Title>
+      <Title data-kicker={embedded ? undefined : 'Tracking'}>{embedded ? `Listings for ${name}` : name}</Title>
       <section className="dog-summary" aria-label="The dog">
         {/* On the home screen the photo is already in the form above. */}
         {!embedded && shownDog.photos[0] !== undefined && (
