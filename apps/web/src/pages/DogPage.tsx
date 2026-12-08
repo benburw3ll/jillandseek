@@ -4,6 +4,7 @@ import { Link } from 'wouter'
 import { fetchDog, photoUrl, updateDog } from '../api/dogs.ts'
 import { type DogMatches, fetchMatches, rerunMatches } from '../api/matches.ts'
 import { fetchSources } from '../api/sources.ts'
+import { dayOf } from '../components/days.ts'
 import { Icon } from '../components/Icon.tsx'
 import { useLoad } from '../useLoad.ts'
 import { ListingCard } from './ListingCard.tsx'
@@ -16,7 +17,9 @@ import './dog-page.css'
 
 const BAND_WORDS: Record<Band, string> = { strong: 'Strong', possible: 'Possible', weak: 'Weak' }
 
-const day = (moment: string) => moment.slice(0, 10)
+// The day on this computer's clock, where the form took it. The stored moment's first ten
+// characters are UTC's day, which is already the next one for an evening in Minnesota.
+const day = (moment: string) => dayOf(new Date(moment))
 const when = (moment: string) => new Date(moment).toLocaleString()
 
 /** The browser keeps the owner's last visit to each dog's page, and nothing else. */
