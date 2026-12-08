@@ -8,6 +8,7 @@ import type { RouteDeps } from './routes/deps.ts'
 import { dogsRoutes } from './routes/dogs.ts'
 import { healthRoutes } from './routes/health.ts'
 import { listingsRoutes } from './routes/listings.ts'
+import { pairsRoutes } from './routes/pairs.ts'
 import { sourcesRoutes } from './routes/sources.ts'
 import { sweepsRoutes } from './routes/sweeps.ts'
 
@@ -50,6 +51,7 @@ export function createApp(options: AppOptions) {
   api.route('/', listingsRoutes(options))
   api.route('/', sweepsRoutes(options))
   api.route('/', dogsRoutes(options))
+  api.route('/', pairsRoutes(options))
   api.route('/', aiRoutes(options))
   app.route('/api', api)
   app.all('/api/*', (c) => jsonError(c, 404, 'not-found'))
