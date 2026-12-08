@@ -3,6 +3,7 @@ import { aiCallsRepository } from './aiCalls.ts'
 import { dogsRepository } from './dogs.ts'
 import { listingsRepository } from './listings.ts'
 import { matchesRepository } from './matches.ts'
+import { pairsRepository } from './pairs.ts'
 import { pruneRepository, type Retention } from './prune.ts'
 import { countRows } from './rows.ts'
 import { sourcesRepository } from './sources.ts'
@@ -18,6 +19,7 @@ export function createRepository(db: DatabaseSync, options: { photosDir: string;
     ...listingsRepository(db),
     ...dogsRepository(db, options.photosDir),
     ...matchesRepository(db),
+    ...pairsRepository(db),
     ...pruneRepository(db, options.photosDir, options.retention),
     ...aiCallsRepository(db),
 
