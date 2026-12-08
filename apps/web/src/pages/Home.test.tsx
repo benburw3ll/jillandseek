@@ -42,6 +42,32 @@ describe('Home', () => {
     expect(screen.getByRole('navigation', { name: 'Main' }).textContent).toBe('Find a dogListingsLost postsSources')
   })
 
+  it("names the day a saved dog was last seen on this computer's clock, not UTC's", async () => {
+    // Half past eleven at night here, whatever zone the test runs in: a made-up dog.
+    const lateEvening = new Date(2026, 0, 8, 23, 30).toISOString()
+    const saved = {
+      id: 7,
+      label: 'Zorbulon',
+      lastSeenAt: lateEvening,
+      lastSeenTown: 'Quuxville',
+      lastSeenPlace: null,
+      lat: null,
+      lon: null,
+      placePrecision: 'unknown',
+      traits: { breeds: [], colors: [], size: 'unknown', sex: 'unknown', age: 'unknown' },
+      marks: null,
+      notes: null,
+      photos: [],
+      status: 'missing',
+      foundAt: null,
+      createdAt: lateEvening,
+      updatedAt: lateEvening,
+    }
+    fakeApi({ '/api/dogs': { items: [saved] } })
+    renderAt('/')
+    expect(await screen.findByText(/Last seen in Quuxville, 2026-01-08/)).toBeTruthy()
+  })
+
   it('has the header and navigation, marking the current page', () => {
     fakeApi({})
     renderAt('/')

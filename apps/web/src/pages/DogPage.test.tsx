@@ -62,6 +62,15 @@ const api = (matches: unknown) => ({
 afterEach(() => window.localStorage.clear())
 
 describe('the dog page', () => {
+  it("shows the day the dog was last seen on this computer's clock, not UTC's", async () => {
+    // Half past eleven at night here, whatever zone the test runs in. West of UTC the stored
+    // moment is already the next day, and the page must still say the 8th.
+    const lateEvening = new Date(2026, 0, 8, 23, 30).toISOString()
+    fakeApi({ ...api({ items: [], ranAt: RAN }), '/api/dogs/7': { ...dog, lastSeenAt: lateEvening } })
+    renderAt('/dogs/7')
+    expect(await screen.findByText(/last seen in Quuxville, 2026-01-08/)).toBeTruthy()
+  })
+
   it('shows the dog, then its ranked synthetic listings with their bands and reasons', async () => {
     fakeApi(api({ items, ranAt: RAN }))
     renderAt('/dogs/7')

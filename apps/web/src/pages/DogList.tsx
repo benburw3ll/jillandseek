@@ -2,13 +2,16 @@ import type { Dog } from '@jillandseek/core'
 import { useState } from 'react'
 import { Link } from 'wouter'
 import { deleteDog, fetchDogs, photoUrl, updateDog } from '../api/dogs.ts'
+import { dayOf } from '../components/days.ts'
 import { Icon } from '../components/Icon.tsx'
 import { useLoad } from '../useLoad.ts'
 
 // The dogs list (#17): missing and found dogs, with edit and "mark found". Marking a dog found
 // starts its deletion clock: it and its photos are deleted 30 days later (ADR-0003).
 
-const day = (moment: string) => moment.slice(0, 10)
+// The day on this computer's clock, where the form took it. The stored moment's first ten
+// characters are UTC's day, which is already the next one for an evening in Minnesota.
+const day = (moment: string) => dayOf(new Date(moment))
 
 /** Focuses an element after React has drawn it, so a button that swaps never drops focus to the page. */
 const focusLater = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus())
