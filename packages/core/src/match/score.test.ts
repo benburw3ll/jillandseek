@@ -198,6 +198,47 @@ describe('scoreListing', () => {
     expect(scoreListing(dog, withTraits({ breeds: [] }), NOW).score).toBeGreaterThan(mix.score)
   })
 
+  it('bands weak a listing of an unlike breed that only town, time, size and sex agree with (#77)', () => {
+    // A shelter's list: the same town, taken in the next day, the same size and sex, no colour.
+    const stray = (t: Partial<Listing['traits']>) =>
+      listing({
+        kind: 'shelter-stray',
+        postedAt: '2026-02-21T00:00:00.000Z',
+        lat: 0,
+        lon: 0,
+        placePrecision: 'town',
+        traits: { breeds: ['beagle'], colors: [], size: 'large', sex: 'female', age: 'unknown', ...t },
+      })
+    for (const l of [stray({}), stray({ breeds: ['beagle mix'] }), stray({ age: 'adult' })]) {
+      const s = scoreListing(dog, l, NOW)
+      expect(s.setAside).toBeNull()
+      expect(s.band).toBe('weak')
+    }
+    const unlike = scoreListing(dog, stray({}), NOW)
+    expect(unlike.reasons).toContain('Breed: beagle, unlike Labrador')
+    // It still ranks on its evidence: above the same stray far away, below one of no named breed.
+    expect(unlike.score).toBeGreaterThan(scoreListing(dog, { ...stray({}), lat: 1 }, NOW).score)
+    const unnamed = scoreListing(dog, stray({ breeds: [] }), NOW)
+    expect(unnamed.score).toBeGreaterThan(unlike.score)
+    // An unknown breed and colour never weaken a band.
+    expect(unnamed.band).toBe('possible')
+  })
+
+  it('keeps a mislabelled listing possible or better when its colour agrees (#77)', () => {
+    const mislabelled = listing({
+      kind: 'shelter-stray',
+      postedAt: '2026-02-21T00:00:00.000Z',
+      lat: 0,
+      lon: 0,
+      placePrecision: 'town',
+      traits: { breeds: ['beagle'], colors: ['gold'], size: 'large', sex: 'female', age: 'unknown' },
+    })
+    const s = scoreListing(dog, mislabelled, NOW)
+    expect(s.setAside).toBeNull()
+    expect(['strong', 'possible']).toContain(s.band)
+    expect(s.reasons).toContain('Colour: gold, close to yellow')
+  })
+
   it('says the same town, and no distance, when both places are known only by one town', () => {
     const inTown = listing({ lat: 0, lon: 0, placePrecision: 'town' })
     const s = scoreListing(dog, inTown, NOW)

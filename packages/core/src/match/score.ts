@@ -63,7 +63,10 @@ const MIN = -(
   WEIGHT.ageOff
 )
 
-/** The evidence a band needs. A set-aside match is always weak; a weak one is still shown. */
+/**
+ * The evidence a band needs. A set-aside match is always weak, and so is one whose breed and
+ * colour say against it (`bandOf`); a weak one is still shown.
+ */
 const STRONG_AT = 5.5
 const POSSIBLE_AT = 3
 
@@ -325,11 +328,13 @@ export function scoreListing(search: Search, listing: Listing, now: string, opti
   }
   const t = search.traits
   const l = listing.traits
+  const breed = breedPart(search, listing)
+  const color = colorPart(search, listing)
   const parts: Part[] = [
     distancePart(search, listing, how),
     timePart(search, listing, how),
-    breedPart(search, listing),
-    colorPart(search, listing),
+    breed,
+    color,
     orderedPart('Size', t.size, l.size, SIZE_ORDER, WEIGHT.size, WEIGHT.sizeOff, true),
     orderedPart('Sex', t.sex, l.sex, SEX_ORDER, WEIGHT.sex, WEIGHT.sexOff, false),
     orderedPart('Age', t.age, l.age, AGE_ORDER, WEIGHT.age, WEIGHT.ageOff, true),
@@ -349,8 +354,21 @@ export function scoreListing(search: Search, listing: Listing, now: string, opti
 
   const aside = setAsideOf(search, listing, nowMs, keepsDays, how)
   if (aside !== null) return { score, band: 'weak', reasons: [aside.reason, ...reasons], setAside: aside.why }
-  const band: Band = evidence >= STRONG_AT ? 'strong' : evidence >= POSSIBLE_AT ? 'possible' : 'weak'
-  return { score, band, reasons, setAside: null }
+  return { score, band: bandOf(evidence, breed.points + color.points), reasons, setAside: null }
+}
+
+/**
+ * The band for a listing nothing sets aside. Breed and colour are what tell one dog from another
+ * of its size and sex. When they say against a listing on balance (an unlike breed with no colour
+ * that agrees, or an unlike colour with no breed that agrees or looks alike), place, time, size,
+ * sex and age can't carry it past weak (#77): a shelter takes in many dogs of one size and sex in
+ * a town in a week. The listing still ranks where its evidence puts it and is never set aside
+ * for it, since shelters mislabel breeds. An unknown breed or colour adds nothing either way, so
+ * it never weakens a band.
+ */
+function bandOf(evidence: number, telling: number): Band {
+  if (telling < 0) return 'weak'
+  return evidence >= STRONG_AT ? 'strong' : evidence >= POSSIBLE_AT ? 'possible' : 'weak'
 }
 
 /** A dog's results in the order the page shows them: best first, set-aside ones after the rest. */
