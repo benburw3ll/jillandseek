@@ -273,6 +273,17 @@ describe('the word tables', () => {
     expect(lookalikeOf(of('zorbulon'), of('labrador'))).toBeNull()
   })
 
+  it("never counts a shelter's bare terrier against a pit bull, or an English Shepherd as a German one", () => {
+    const of = (word: string) => readBreeds([word]).families
+    expect(lookalikeOf(of('terrier'), of('pit bull'))).toEqual({ theirs: 'Terrier', mine: 'Pit Bull' })
+    const pit = { ...dog, traits: { ...dog.traits, breeds: ['pit bull'] } }
+    const bare = scoreListing(pit, withTraits({ breeds: ['terrier', 'mix'] }), NOW)
+    expect(bare.reasons).toContain('Breed: terrier, mix, easily taken for Pit Bull')
+    expect([...of('english shepherd')]).toEqual(['English Shepherd'])
+    expect(lookalikeOf(of('english shepherd'), of('border collie'))).not.toBeNull()
+    expect([...of('tibetan terrier')]).toEqual(['Tibetan Terrier'])
+  })
+
   it('reads colour words into families', () => {
     expect(readColors(['fawn']).has('yellow')).toBe(true)
     expect(readColors(['black and white'])).toEqual(new Set(['black', 'white']))

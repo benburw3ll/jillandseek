@@ -30,6 +30,8 @@ const BREED_FAMILIES: Record<string, readonly string[]> = {
   ],
   'Belgian Malinois': ['belgian malinois', 'malinois', 'belgian shepherd', 'belgian tervuren', 'tervuren'],
   'Dutch Shepherd': ['dutch shepherd'],
+  // Named on its own so its 'shepherd' is not read as a German Shepherd.
+  'English Shepherd': ['english shepherd'],
   'Australian Shepherd': ['australian shepherd', 'aussie', 'aussie shepherd', 'miniature american shepherd'],
   'Australian Cattle Dog': [
     'australian cattle dog',
@@ -137,6 +139,7 @@ const BREED_FAMILIES: Record<string, readonly string[]> = {
   'Scottish Terrier': ['scottish terrier', 'scottie'],
   'Wheaten Terrier': ['wheaten terrier', 'soft coated wheaten terrier'],
   'Airedale Terrier': ['airedale terrier', 'airedale'],
+  'Tibetan Terrier': ['tibetan terrier'],
   Terrier: ['terrier'],
   // Hounds.
   Beagle: ['beagle', 'beagel'],
@@ -217,7 +220,7 @@ const CROSS_WORDS: Record<string, readonly string[]> = {
 const LOOKALIKES: readonly (readonly string[])[] = [
   ['Labrador', 'Golden Retriever', 'Flat-Coated Retriever', 'Chesapeake Bay Retriever'],
   ['German Shepherd', 'Belgian Malinois', 'Dutch Shepherd'],
-  ['Australian Shepherd', 'Border Collie', 'Collie', 'Shetland Sheepdog', 'Australian Cattle Dog'],
+  ['Australian Shepherd', 'Border Collie', 'Collie', 'Shetland Sheepdog', 'Australian Cattle Dog', 'English Shepherd'],
   ['Husky', 'Akita', 'Shiba Inu', 'Samoyed', 'American Eskimo', 'Elkhound'],
   ['American Eskimo', 'Pomeranian', 'Samoyed'],
   ['Pit Bull', 'American Bulldog', 'Bull Terrier', 'Boxer', 'Bulldog', 'Dogo Argentino'],
@@ -225,7 +228,7 @@ const LOOKALIKES: readonly (readonly string[])[] = [
   ['Rottweiler', 'Doberman'],
   ['Bulldog', 'French Bulldog', 'Boston Terrier', 'Pug'],
   ['Chihuahua', 'Miniature Pinscher', 'Rat Terrier', 'Italian Greyhound'],
-  ['Maltese', 'Bichon', 'Havanese', 'Shih Tzu', 'Lhasa Apso', 'Poodle', 'Pekingese'],
+  ['Maltese', 'Bichon', 'Havanese', 'Shih Tzu', 'Lhasa Apso', 'Poodle', 'Pekingese', 'Tibetan Terrier'],
   [
     'Yorkie',
     'Jack Russell',
@@ -239,6 +242,8 @@ const LOOKALIKES: readonly (readonly string[])[] = [
     'Airedale Terrier',
     'Terrier',
   ],
+  // A shelter's bare "terrier" is often a pit-type dog: a little evidence, never a contradiction.
+  ['Terrier', 'Pit Bull', 'Bull Terrier', 'Boston Terrier'],
   ['Beagle', 'Hound', 'Basset Hound'],
   ['Cocker Spaniel', 'Springer Spaniel', 'Brittany', 'Cavalier', 'Setter'],
   ['Pointer', 'Vizsla', 'Weimaraner'],
