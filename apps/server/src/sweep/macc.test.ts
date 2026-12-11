@@ -200,6 +200,40 @@ describe('macc-strays in the sweep', () => {
     expect(site.dogsAsked()).toHaveLength(26)
   })
 
+  it('never asks again for a page that failed for good, so the dogs after it get their read', async () => {
+    const store = tempStore()
+    store.repo.syncSources(registryEntries)
+    const gone = new Set(['Z900001', 'Z900002', 'Z900003'])
+    const site = fakeSite([listOf(5), listOf(5), listOf(5)], (id) =>
+      gone.has(id) ? new FetchFailed('http-404') : dogPage(id, 'I am a male, red Quux Hound.'),
+    )
+    let clock = Date.parse('2026-01-10T12:00:00.000Z')
+    const deps = {
+      repo: store.repo,
+      collectors: [maccStrays],
+      fetcher: site.fetcher,
+      now: () => new Date(clock),
+      log: () => {},
+    }
+    const coloured = () => store.repo.listListings().items.filter((l) => l.traits.colors.length > 0).length
+
+    // Three failures stop the first read before the fourth dog.
+    await runSweep(deps)
+    expect(site.dogsAsked()).toHaveLength(3)
+    expect(coloured()).toBe(0)
+
+    clock += 30 * 60_000
+    await runSweep(deps)
+    expect(site.dogsAsked().slice(3)).toEqual(
+      ['Z900004', 'Z900005'].map((id) => `https://24petconnect.com/MACCStrayPets/Details/ZZPL/${id}`),
+    )
+    expect(coloured()).toBe(2)
+
+    clock += 30 * 60_000
+    await runSweep(deps)
+    expect(site.dogsAsked()).toHaveLength(5)
+  })
+
   it("stops the read and blocks the site when a dog's page is a challenge", async () => {
     const store = tempStore()
     store.repo.syncSources(registryEntries)

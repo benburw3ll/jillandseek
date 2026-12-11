@@ -150,8 +150,9 @@ type DetailsRead = { read: string[]; failed: number; colors: Map<string, string[
  * its list pages and through the same fetcher, which spaces them as it spaces every request. Each
  * listing's page is read once, ever: one whose page was read before (`readBefore`), or whose card
  * already gave a colour, is not asked for. At most MAX_DETAIL_PAGES are asked for in one read and
- * the rest wait for the next. A page that failed is asked for again on a later read, and after
- * MAX_DETAIL_FAILURES the rest wait too. A block throws: the read stops, stores nothing, and the
+ * the rest wait for the next. A page that failed in a way a later try can get past (the network,
+ * a 5xx) is asked for again on a later read; one that failed for good (a 404, say) counts as read.
+ * After MAX_DETAIL_FAILURES in one read the rest wait too. A block throws: the read stops, stores nothing, and the
  * source is blocked, as for a list page.
  */
 async function readDetails(
@@ -180,10 +181,16 @@ async function readDetails(
       if (!(error instanceof FetchFailed)) throw error
       asked++
       result.failed++
+      // A page that will never read (gone, a refused redirect, too large) counts as read, with
+      // nothing found: asked for again on every read, three of them would stop every later dog's.
+      if (!PASSING_FAILURE.test(error.code)) result.read.push(key)
     }
   }
   return result
 }
+
+/** The failures a later try can get past: the network's and the server's own. Every other one lasts. */
+const PASSING_FAILURE = /^(network|timeout|robots-unreachable|http-5\d\d)$/
 
 /** A listing with the colour words its own page gave, or as it was when they don't pass the schema. */
 function withDetail(listing: ListingCandidate, colors: string[] | undefined): ListingCandidate {

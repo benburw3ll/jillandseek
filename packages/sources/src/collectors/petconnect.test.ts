@@ -123,6 +123,7 @@ describe("a stray's own page", () => {
     ['the card’s breed is not in the sentence', detail, ['zorbulon terrier']],
     ['the card gave no breed', detail, []],
     ['the sentence names no colour', saying('I am a male, Quux Hound mix.'), ['quux hound']],
+    ['the sentence leaves the sex out', saying('I am a black, white Quux Hound mix.'), ['quux hound']],
     ['the page has no description', detail.replace(/text_Description/g, 'text_Other'), ['quux hound']],
   ])('gives no colour when %s', (_name, body, breeds) => {
     expect(parsePetConnectColors(body, breeds)).toEqual([])

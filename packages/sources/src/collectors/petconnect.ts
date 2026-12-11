@@ -239,7 +239,12 @@ export function parsePetConnectColors(body: string, breeds: readonly string[]): 
     .text.replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
-  const rest = /(?:^|\.\s)i am an? [^,.]+,(.+?)\.?$/.exec(description)?.[1]?.trim()
+  // Only sex words may stand before the comma: with any words allowed there, a sentence that left
+  // the sex out would lose its first colour to that slot.
+  const rest =
+    /(?:^|\.\s)i am an? (?:(?:spayed|neutered|intact|unaltered|altered) )?(?:male|female|unknown)[^,.]*,(.+?)\.?$/
+      .exec(description)?.[1]
+      ?.trim()
   if (rest === undefined) return []
   const at = new RegExp(`(?:^|\\s)${escapeRegExp(breed)}(?=$|[\\s/,])`).exec(rest)
   const colours = at === null ? '' : rest.slice(0, at.index).trim()
