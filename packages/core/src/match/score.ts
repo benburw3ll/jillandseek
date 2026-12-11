@@ -258,6 +258,16 @@ function colorPart(dog: Search, listing: Listing): Part {
   if (shared.length === 0) {
     return { points: -WEIGHT.colorOff, reason: `Colour: ${said}, unlike ${dog.traits.colors.join(', ')}` }
   }
+  // How much of the shorter description the other one answers: "black" against "black and white"
+  // is all of it, since people leave colours out, and "black and white" against "black and tan"
+  // is half. One shared colour among several is common between any two dogs, so it earns its share.
+  const share = shared.length / Math.min(mine.size, theirs.size)
+  if (share < 1) {
+    return {
+      points: WEIGHT.color * share,
+      reason: `Colour: ${said}, partly like ${dog.traits.colors.join(', ')}`,
+    }
+  }
   const same = listing.traits.colors.some((w) => dog.traits.colors.includes(w))
   return {
     points: WEIGHT.color,
@@ -354,20 +364,23 @@ export function scoreListing(search: Search, listing: Listing, now: string, opti
 
   const aside = setAsideOf(search, listing, nowMs, keepsDays, how)
   if (aside !== null) return { score, band: 'weak', reasons: [aside.reason, ...reasons], setAside: aside.why }
-  return { score, band: bandOf(evidence, breed.points + color.points), reasons, setAside: null }
+  // An unlike breed is answered only by a colour that agrees in full: one shared colour among
+  // several is too common to speak for a dog whose breed says no.
+  const against = breed.points + color.points < 0 || (breed.points < 0 && color.points < WEIGHT.color)
+  return { score, band: bandOf(evidence, against), reasons, setAside: null }
 }
 
 /**
  * The band for a listing nothing sets aside. Breed and colour are what tell one dog from another
  * of its size and sex. When they say against a listing on balance (an unlike breed with no colour
- * that agrees, or an unlike colour with no breed that agrees or looks alike), place, time, size,
+ * that agrees in full, or an unlike colour with no breed that agrees or looks alike), place, time, size,
  * sex and age can't carry it past weak (#77): a shelter takes in many dogs of one size and sex in
  * a town in a week. The listing still ranks where its evidence puts it and is never set aside
  * for it, since shelters mislabel breeds. An unknown breed or colour adds nothing either way, so
  * it never weakens a band.
  */
-function bandOf(evidence: number, telling: number): Band {
-  if (telling < 0) return 'weak'
+function bandOf(evidence: number, against: boolean): Band {
+  if (against) return 'weak'
   return evidence >= STRONG_AT ? 'strong' : evidence >= POSSIBLE_AT ? 'possible' : 'weak'
 }
 

@@ -239,6 +239,33 @@ describe('scoreListing', () => {
     expect(s.reasons).toContain('Colour: gold, close to yellow')
   })
 
+  it('gives a colour that agrees only in part its share, and lets it answer no unlike breed', () => {
+    const twoTone = { ...dog, traits: { ...dog.traits, colors: ['black', 'white'] } }
+    const stray = (t: Partial<Listing['traits']>) =>
+      listing({
+        kind: 'shelter-stray',
+        postedAt: '2026-02-21T00:00:00.000Z',
+        lat: 0,
+        lon: 0,
+        placePrecision: 'town',
+        traits: { breeds: ['lab'], colors: ['black', 'white'], size: 'large', sex: 'female', age: 'unknown', ...t },
+      })
+    const whole = scoreListing(twoTone, stray({}), NOW)
+    const part = scoreListing(twoTone, stray({ colors: ['black', 'tan'] }), NOW)
+    const none = scoreListing(twoTone, stray({ colors: ['tan'] }), NOW)
+    expect(whole.reasons).toContain('Colour: black, white, the same')
+    expect(part.reasons).toContain('Colour: black, tan, partly like black, white')
+    expect(whole.score).toBeGreaterThan(part.score)
+    expect(part.score).toBeGreaterThan(none.score)
+    // A post that names fewer colours is answered in full by the ones it names.
+    const fewer = scoreListing(twoTone, stray({ colors: ['black'] }), NOW)
+    expect(fewer.reasons).toContain('Colour: black, the same')
+    expect(fewer.score).toBe(whole.score)
+    // An unlike breed needs the whole colour: half of it leaves the listing weak, all of it does not.
+    expect(scoreListing(twoTone, stray({ breeds: ['beagle mix'], colors: ['black', 'tan'] }), NOW).band).toBe('weak')
+    expect(scoreListing(twoTone, stray({ breeds: ['beagle mix'] }), NOW).band).not.toBe('weak')
+  })
+
   it('says the same town, and no distance, when both places are known only by one town', () => {
     const inTown = listing({ lat: 0, lon: 0, placePrecision: 'town' })
     const s = scoreListing(dog, inTown, NOW)
