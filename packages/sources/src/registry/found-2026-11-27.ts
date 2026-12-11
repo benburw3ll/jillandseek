@@ -2915,7 +2915,7 @@ export const found20261127: SourceEntryInput[] = [
       'Stray list hosted on ws.petango.com (exact list URL not seen); 5 business day hold; refuses animals from outside the county; Petfinder profile returned 403. Platform: Petango/PetPoint. Research of 2026-11-27: page opened.',
   },
   {
-    id: 'companion-animal-care-and-control-animals-in-care',
+    id: 'companion-animal-control',
     name: 'Companion Animal Care and Control animals in care',
     url: 'https://companionanimalcontrol.com/animals-in-care',
     region: 'Over 70 municipalities in MN and WI',

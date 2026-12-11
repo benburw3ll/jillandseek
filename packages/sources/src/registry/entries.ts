@@ -1,4 +1,5 @@
 import type { SourceEntryInput } from '@jillandseek/core'
+import { CHECKED_ON, checked20261211, holderNotes } from './checked-2026-12-11.ts'
 import { found20261127 } from './found-2026-11-27.ts'
 
 // The registry: every source Jill and Seek knows about, read or not (ADR-0002 point 6). Each entry
@@ -45,7 +46,7 @@ function city(id: string, name: string, url: string, robots: string): SourceEntr
   }
 }
 
-export const registryEntries: SourceEntryInput[] = [
+const entries: SourceEntryInput[] = [
   // The cities and shelters.
   {
     id: 'macc-strays',
@@ -296,3 +297,13 @@ export const registryEntries: SourceEntryInput[] = [
   // The places the research of 2026-11-27 found, none of them checked (#52).
   ...found20261127,
 ]
+
+/** An entry with the check of 2026-12-11 laid over it, where it had one (#31, #49, #51). */
+function withCheck(entry: SourceEntryInput): SourceEntryInput {
+  const check = checked20261211[entry.id]
+  const notes = holderNotes[entry.id]
+  if (check === undefined) return notes === undefined ? entry : { ...entry, notes }
+  return { ...entry, ...check, checkedOn: CHECKED_ON }
+}
+
+export const registryEntries: SourceEntryInput[] = entries.map(withCheck)

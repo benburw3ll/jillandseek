@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { SourceEntryInput } from '@jillandseek/core'
 import { describe, expect, it } from 'vitest'
 import { checkRegistry, collectorIds, registryEntries } from '../index.ts'
+import { CHECKED_ON, checked20261211, holderNotes } from './checked-2026-12-11.ts'
 import { found20261127 } from './found-2026-11-27.ts'
 
 // All entries below are made up, except the real registry's own check.
@@ -37,7 +38,7 @@ describe('the registry', () => {
       const e = registryEntries.find((x) => x.id === id)
       expect(e, id).toBeDefined()
       expect(e?.access, id).toBeDefined()
-      expect(e?.checkedOn, id).toBe('2026-11-26')
+      expect(e?.checkedOn, id).toMatch(/^2026-[01][0-9]-[0-3][0-9]$/)
       expect(e?.checkNote, id).toBeTruthy()
     }
   })
@@ -51,6 +52,22 @@ describe('the registry', () => {
       expect(e.checkedOn ?? null, e.id).toBeNull()
       expect(e.checkNote ?? null, e.id).toBeNull()
       expect(e.collector ?? null, e.id).toBeNull()
+    }
+  })
+
+  it('lays each check of 2026-12-11 over an entry that exists, and none of them made a source automatic', () => {
+    for (const id of [...Object.keys(checked20261211), ...Object.keys(holderNotes)]) {
+      expect(
+        registryEntries.some((e) => e.id === id),
+        id,
+      ).toBe(true)
+    }
+    for (const [id, check] of Object.entries(checked20261211)) {
+      const e = registryEntries.find((x) => x.id === id)
+      expect(e?.checkedOn, id).toBe(CHECKED_ON)
+      expect(e?.checkNote, id).toBe(check.checkNote)
+      expect(e?.access, id).toBe('link')
+      expect(e?.url.startsWith('https://'), id).toBe(true)
     }
   })
 
