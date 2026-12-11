@@ -95,14 +95,18 @@ describe('the Lost posts routes', () => {
     const { request, store, lines } = setup()
     const empty = await request('/api/pairs')
     expect(empty.status).toBe(200)
-    expect(await empty.json()).toEqual({ items: [], counts: { lostPosts: 0, others: 0, pairs: 0 }, lastRun: null })
+    expect(await empty.json()).toEqual({
+      items: [],
+      counts: { lostPosts: 0, others: 0, pairs: 0, pairedLostPosts: 0 },
+      lastRun: null,
+    })
 
     const ids = withPosts(store)
     const res = await request('/api/pairs', rerun)
     expect(res.status).toBe(200)
     const body = (await res.json()) as PairList
     expect(body.lastRun).toEqual({ ranAt: T0, lostPosts: 1, compared: 2, kept: 2 })
-    expect(body.counts).toEqual({ lostPosts: 1, others: 2, pairs: 2 })
+    expect(body.counts).toEqual({ lostPosts: 1, others: 2, pairs: 2, pairedLostPosts: 1 })
     expect(body.items.map((i) => i.listing.id)).toEqual([ids.near, ids.farther])
     for (const i of body.items) {
       expect(i.lost).toMatchObject({ id: ids.lost, kind: 'lost' })

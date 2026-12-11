@@ -42,9 +42,22 @@ const pairOf = (lostId: number, otherId: number, extra: Record<string, unknown> 
   listing: listing(otherId, { kind: 'found' }),
 })
 
-const list = (items: unknown[], lostPosts: number, run: { compared: number; kept: number } | null) => ({
+type Item = ReturnType<typeof pairOf>
+
+const list = (
+  items: Item[],
+  lostPosts: number,
+  run: { compared: number; kept: number } | null,
+  counts: { pairs?: number; pairedLostPosts?: number } = {},
+) => ({
   items,
-  counts: { lostPosts, others: 40, pairs: items.length },
+  counts: {
+    lostPosts,
+    others: 40,
+    pairs: items.length,
+    pairedLostPosts: new Set(items.map((i) => i.pair.lostListingId)).size,
+    ...counts,
+  },
   lastRun: run === null ? null : { ranAt: RAN, lostPosts, ...run },
 })
 
@@ -69,7 +82,19 @@ function fakePairsApi(
   return sent
 }
 
-const pairItems = () => screen.getAllByRole('listitem').filter((li) => li.classList.contains('pair'))
+/** Each lost post's block on the page, in order. */
+const groups = () => screen.queryAllByRole('listitem').filter((li) => li.classList.contains('lost-group'))
+
+/** The pair cards a lost post's block shows, in order: the first few, then the rest once shown. */
+const pairCards = (group: HTMLElement) =>
+  within(group)
+    .queryAllByRole('list', { name: /^Its (other )?likely pairs/ })
+    .flatMap((ol) => Array.from(ol.children) as HTMLElement[])
+
+const openLinks = (el: HTMLElement) =>
+  within(el)
+    .getAllByRole('link', { name: /Open the original post/ })
+    .map((a) => a.getAttribute('href'))
 
 describe('the Lost posts page', () => {
   it('says honestly that no lost posts are held, with a link to the Sources page', async () => {
@@ -97,43 +122,110 @@ describe('the Lost posts page', () => {
     expect(screen.queryByText('No lost posts are held yet.')).toBeNull()
   })
 
-  it('shows each pair with its band, both listings with their links, and its reasons', async () => {
+  it('draws each lost post once with its pairs under it, best first, each with its band and reasons', async () => {
+    // As the API answers: grouped by lost post, the lost posts by their best pair.
     const items = [
       pairOf(5, 2, { reasons: ['Lost 2 km from where this one was taken in', 'Breed: zorbulon hound in both'] }),
-      pairOf(6, 3, { band: 'possible', score: 0.41 }),
+      pairOf(5, 3, { band: 'possible', score: 0.41 }),
+      pairOf(6, 4, { band: 'possible', score: 0.52 }),
     ]
-    fakePairsApi(list(items, 2, { compared: 80, kept: 2 }), undefined, [source, board])
+    fakePairsApi(list(items, 2, { compared: 80, kept: 3 }), undefined, [source, board])
     const { container } = renderAt('/lost-posts')
-    expect(await screen.findByRole('heading', { name: 'Pairs (2)' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Pairs by lost post' })).toBeTruthy()
+    expect(screen.getByText('2 lost posts have a likely pair, 3 pairs in all.')).toBeTruthy()
 
-    const [first, second] = pairItems() as [HTMLElement, HTMLElement]
-    const band = within(first).getByText('Strong')
-    expect(band.className).toBe('band band--strong')
-    expect(within(second).getByText('Possible').className).toBe('band band--possible')
+    const [first, second] = groups() as [HTMLElement, HTMLElement]
+    expect(groups()).toHaveLength(2)
+    expect(within(first).getByText('Lost post')).toBeTruthy()
+    expect(within(first).getByText('2 likely pairs')).toBeTruthy()
+    expect(within(second).getByText('1 likely pair')).toBeTruthy()
 
-    // The lost post first, then the other listing, each with its label and a link to its post.
-    const labels = within(first)
-      .getAllByText(/^(Lost post|Listing)$/)
-      .map((p) => p.textContent)
-    expect(labels).toEqual(['Lost post', 'Listing'])
-    const links = within(first).getAllByRole('link', { name: /Open the original post/ })
-    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+    // The lost post is drawn once, first, from its own board; then its pairs, best first.
+    expect(openLinks(first)).toEqual([
       'https://board.example.org/lost/L-5',
       'https://shelter.example.com/animals/Z-2',
+      'https://shelter.example.com/animals/Z-3',
+    ])
+    expect(screen.getAllByRole('link', { name: /Open the original post/ }).map((a) => a.getAttribute('href'))).toEqual([
+      'https://board.example.org/lost/L-5',
+      'https://shelter.example.com/animals/Z-2',
+      'https://shelter.example.com/animals/Z-3',
+      'https://board.example.org/lost/L-6',
+      'https://shelter.example.com/animals/Z-4',
     ])
     expect(within(first).getByText('Quuxville Lost Dog Board', { exact: false })).toBeTruthy()
-    expect(within(first).getByText('Found', { selector: 'strong' })).toBeTruthy()
 
-    const reasons = within(first).getByRole('list', { name: 'Why they are paired' })
+    const [best, next] = pairCards(first) as [HTMLElement, HTMLElement]
+    expect(pairCards(first)).toHaveLength(2)
+    expect(within(best).getByText('Strong').className).toBe('band band--strong')
+    expect(within(best).getByText('Found', { selector: 'strong' })).toBeTruthy()
+    expect(within(next).getByText('Possible').className).toBe('band band--possible')
+    const reasons = within(best).getByRole('list', { name: 'Why they are paired' })
     expect(
       within(reasons)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual(['Lost 2 km from where this one was taken in', 'Breed: zorbulon hound in both'])
+    // A lost post with three pairs or fewer has no button.
+    expect(within(first).queryByRole('button')).toBeNull()
 
     const text = container.textContent ?? ''
-    expect(text).not.toMatch(/%|0\.8765|0\.41|score/i)
+    expect(text).not.toMatch(/%|0\.8765|0\.41|0\.52|score/i)
     expect(text).not.toMatch(/match found|identified|the same dog|is your dog/i)
+  })
+
+  it('shows a lost post’s best three pairs and a button that shows and hides the rest', async () => {
+    const items = [11, 12, 13, 14, 15].map((id) => pairOf(5, id))
+    fakePairsApi(list(items, 1, { compared: 40, kept: 5 }), undefined, [source, board])
+    renderAt('/lost-posts')
+    const button = await screen.findByRole('button', { name: 'Show the other 2 pairs' })
+    const [group] = groups() as [HTMLElement]
+    expect(within(group).getByText('5 likely pairs')).toBeTruthy()
+    expect(pairCards(group)).toHaveLength(3)
+    expect(openLinks(group)).toEqual([
+      'https://board.example.org/lost/L-5',
+      'https://shelter.example.com/animals/Z-11',
+      'https://shelter.example.com/animals/Z-12',
+      'https://shelter.example.com/animals/Z-13',
+    ])
+
+    // The site's own button, reached by Tab, says whether the rest show and which list it opens.
+    expect(button.tagName).toBe('BUTTON')
+    expect(button.className).toBe('text-button')
+    expect(button.getAttribute('tabindex')).toBeNull()
+    button.focus()
+    expect(document.activeElement).toBe(button)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    const controls = button.getAttribute('aria-controls') ?? ''
+    expect(controls).not.toBe('')
+
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(button.textContent).toBe('Hide the other 2 pairs')
+    const rest = within(group).getByRole('list', { name: 'Its other likely pairs' })
+    expect(rest.id).toBe(controls)
+    // The rest follow the button, so Tab reaches them next.
+    expect(button.compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(pairCards(group)).toHaveLength(5)
+    expect(openLinks(rest)).toEqual([
+      'https://shelter.example.com/animals/Z-14',
+      'https://shelter.example.com/animals/Z-15',
+    ])
+
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(pairCards(group)).toHaveLength(3)
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('says when only the lost posts with the best pairs are shown', async () => {
+    fakePairsApi(list([pairOf(5, 2), pairOf(6, 3)], 9, { compared: 360, kept: 14 }, { pairs: 14, pairedLostPosts: 7 }))
+    renderAt('/lost-posts')
+    expect(await screen.findByText('7 lost posts have a likely pair, 14 pairs in all.')).toBeTruthy()
+    expect(
+      screen.getByText('Only the 2 lost posts with the best pairs are shown, each with all its pairs.'),
+    ).toBeTruthy()
+    expect(groups()).toHaveLength(2)
   })
 
   it('searches again from its button, disabled while it runs, and shows the new answer', async () => {
@@ -151,7 +243,7 @@ describe('the Lost posts page', () => {
 
     answer(json(list([pairOf(4, 9)], 1, { compared: 40, kept: 1 })))
     expect(await screen.findByText('The search ran again.')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Pairs (1)' })).toBeTruthy()
+    expect(screen.getByText('1 lost post has a likely pair, 1 pair in all.')).toBeTruthy()
     expect(screen.getByText(/: 40 comparisons, 1 pair kept\.$/)).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Search again' }) as HTMLButtonElement).disabled).toBe(false)
   })
@@ -161,7 +253,7 @@ describe('the Lost posts page', () => {
     renderAt('/lost-posts')
     fireEvent.click(await screen.findByRole('button', { name: 'Search again' }))
     expect(await screen.findByText('The search could not run. Check that Jill and Seek is running.')).toBeTruthy()
-    expect(pairItems()).toHaveLength(1)
+    expect(groups()).toHaveLength(1)
     expect(screen.getAllByRole('link', { name: /Open the original post/ })).toHaveLength(2)
   })
 

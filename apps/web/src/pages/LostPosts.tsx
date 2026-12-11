@@ -1,12 +1,5 @@
-import {
-  type Listing,
-  MAX_PAIRS_LISTED,
-  type PairBand,
-  type PairedListings,
-  type PairList,
-  type Source,
-} from '@jillandseek/core'
-import { useState } from 'react'
+import type { Listing, PairBand, PairedListings, PairList, Source } from '@jillandseek/core'
+import { useId, useState } from 'react'
 import { Link } from 'wouter'
 import { fetchPairs, rerunPairs } from '../api/pairs.ts'
 import { fetchSources } from '../api/sources.ts'
@@ -18,14 +11,35 @@ import './dog-page.css'
 import './lost-posts.css'
 
 // The Lost posts page (ADR-0008 point 6). Every lost post Jill and Seek holds is searched against
-// the other listings by itself, and the likely pairs show here, best first. A pair is a ranking,
+// the other listings by itself, and the likely pairs show here: each lost post once, with its
+// pairs under it best first, and the lost posts ordered by their best pair. A pair is a ranking,
 // never an identification (ADR-0001 point 3): each shows its band and reasons, never a score.
 
 /** The dog page's words for the two bands a kept pair can have. */
 const BAND_WORDS: Record<PairBand, string> = { strong: 'Strong', possible: 'Possible' }
 
+/** How many of a lost post's pairs show before its button shows the rest. */
+const PAIRS_SHOWN = 3
+
 const when = (moment: string) => new Date(moment).toLocaleString()
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** One lost post and its pairs, best first. */
+type LostGroup = { lost: Listing; pairs: PairedListings[] }
+
+/**
+ * The answer's pairs, one group per lost post. The lost posts keep the order in which they first
+ * appear and each one's pairs keep theirs, so an answer that is best first stays best first.
+ */
+function byLostPost(items: PairedListings[]): LostGroup[] {
+  const groups = new Map<number, LostGroup>()
+  for (const item of items) {
+    const group = groups.get(item.lost.id)
+    if (group === undefined) groups.set(item.lost.id, { lost: item.lost, pairs: [item] })
+    else group.pairs.push(item)
+  }
+  return [...groups.values()]
+}
 
 type Data = { pairs: PairList; sources: Source[] | null }
 
@@ -81,8 +95,8 @@ export function LostPosts() {
     <>
       <h1 data-kicker="Cross-check">Lost posts</h1>
       <p className="lead">
-        By itself, after each sweep, Jill and Seek searches every lost-dog post it holds against its other listings. The
-        likely pairs show here, best first.
+        By itself, after each sweep, Jill and Seek searches every lost-dog post it holds against its other listings.
+        Each lost post shows here with its likely pairs under it, best first.
       </p>
       <p className="standing-note">
         <span className="standing-note__text">
@@ -110,17 +124,7 @@ export function LostPosts() {
           {shown.items.length === 0 ? (
             <NoPairs list={shown} readsLost={readsLostPosts(sources)} />
           ) : (
-            <>
-              <h2 className="section-title">Pairs ({shown.counts.pairs})</h2>
-              {shown.items.length >= MAX_PAIRS_LISTED && (
-                <p className="note">Only the first {MAX_PAIRS_LISTED} pairs are shown, best first.</p>
-              )}
-              <ol className="pairs">
-                {shown.items.map((item) => (
-                  <PairCard key={`${item.pair.lostListingId}-${item.pair.listingId}`} item={item} names={names} />
-                ))}
-              </ol>
-            </>
+            <Groups list={shown} names={names} />
           )}
         </>
       )}
@@ -157,33 +161,107 @@ function NoPairs({ list, readsLost }: { list: PairList; readsLost: boolean | nul
   )
 }
 
-/** One pair: its band, the lost post and the other listing side by side, and why they are paired. */
-function PairCard({ item: { pair, lost, listing }, names }: { item: PairedListings; names: Record<string, string> }) {
-  const sourceName = (l: Listing) => names[l.sourceId] ?? l.sourceId
+/** The pairs one lost post at a time: what is held, then each lost post with its pairs under it. */
+function Groups({ list, names }: { list: PairList; names: Record<string, string> }) {
+  const groups = byLostPost(list.items)
+  const { pairedLostPosts, pairs } = list.counts
   return (
-    <li className="pair">
-      <p className="match__band pair__band">
-        <span className={`band band--${pair.band}`}>{BAND_WORDS[pair.band]}</span>
+    <>
+      <h2 className="section-title">Pairs by lost post</h2>
+      <p className="note">
+        {count(pairedLostPosts, 'lost post has', 'lost posts have')} a likely pair, {count(pairs, 'pair', 'pairs')} in
+        all.
       </p>
-      <div className="pair__listings">
-        <div className="pair__side">
-          <p className="pair__label">Lost post</p>
-          <ul className="pair__card">
+      {groups.length < pairedLostPosts && (
+        <p className="note">
+          Only the {count(groups.length, 'lost post', 'lost posts')} with the best pairs{' '}
+          {groups.length === 1 ? 'is' : 'are'} shown, each with all its pairs.
+        </p>
+      )}
+      <ol className="lost-groups">
+        {groups.map((group) => (
+          <LostPostGroup key={group.lost.id} group={group} names={names} />
+        ))}
+      </ol>
+    </>
+  )
+}
+
+/**
+ * One lost post, drawn once, with its pairs under it best first. The first few show; a button
+ * shows the rest, and the rest follow the button, so the keyboard reaches them next.
+ */
+function LostPostGroup({ group: { lost, pairs }, names }: { group: LostGroup; names: Record<string, string> }) {
+  const [open, setOpen] = useState(false)
+  const restId = useId()
+  const sourceName = (l: Listing) => names[l.sourceId] ?? l.sourceId
+  const first = pairs.slice(0, PAIRS_SHOWN)
+  const rest = pairs.slice(PAIRS_SHOWN)
+  const others = rest.length === 1 ? 'the other pair' : `the other ${rest.length} pairs`
+  return (
+    <li className="lost-group">
+      <p className="lost-group__head">
+        <span className="lost-group__label">Lost post</span>
+        <span className="lost-group__count">{count(pairs.length, 'likely pair', 'likely pairs')}</span>
+      </p>
+      <div className="lost-group__body">
+        <div className="lost-group__post">
+          <ul className="lost-group__list">
             <ListingCard listing={lost} sourceName={sourceName(lost)} />
           </ul>
         </div>
-        <div className="pair__side">
-          <p className="pair__label">Listing</p>
-          <ul className="pair__card">
-            <ListingCard listing={listing} sourceName={sourceName(listing)} />
-          </ul>
+        <div className="lost-group__pairs">
+          <ol className="lost-group__list" aria-label="Its likely pairs, best first">
+            {first.map((item) => (
+              <PairCard key={item.listing.id} item={item} sourceName={sourceName(item.listing)} />
+            ))}
+          </ol>
+          {rest.length > 0 && (
+            <>
+              <p className="lost-group__more">
+                <button
+                  type="button"
+                  className="text-button"
+                  aria-expanded={open}
+                  aria-controls={restId}
+                  onClick={() => setOpen((o) => !o)}
+                >
+                  <Icon name="chevronDown" size={16} />
+                  {open ? `Hide ${others}` : `Show ${others}`}
+                </button>
+              </p>
+              {open && (
+                <ol id={restId} className="lost-group__list" aria-label="Its other likely pairs">
+                  {rest.map((item) => (
+                    <PairCard key={item.listing.id} item={item} sourceName={sourceName(item.listing)} />
+                  ))}
+                </ol>
+              )}
+            </>
+          )}
         </div>
       </div>
+    </li>
+  )
+}
+
+/** One pair under its lost post: the other listing, with the pair's band and why they are paired. */
+function PairCard({ item: { pair, listing }, sourceName }: { item: PairedListings; sourceName: string }) {
+  return (
+    <ListingCard
+      listing={listing}
+      sourceName={sourceName}
+      band={
+        <p className="match__band">
+          <span className={`band band--${pair.band}`}>{BAND_WORDS[pair.band]}</span>
+        </p>
+      }
+    >
       <ul className="match__reasons" aria-label="Why they are paired">
         {pair.reasons.map((r) => (
           <li key={r}>{r}</li>
         ))}
       </ul>
-    </li>
+    </ListingCard>
   )
 }

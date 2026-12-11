@@ -1,7 +1,7 @@
 /* The Lost posts page (ADR-0008). Tokens come from styles.css, the listing cards from
    sources-pages.css, and the band and reasons from dog-page.css. */
 
-.pairs {
+.lost-groups {
   list-style: none;
   margin: 0 0 var(--space-6);
   padding: 0;
@@ -9,9 +9,10 @@
   gap: var(--space-8);
 }
 
-/* A pair is two listings held in one frame: the band along its head, the lost post and the other
-   listing side by side with a link drawn between them, and why they are paired along its foot. */
-.pair {
+/* A lost post and its pairs are held in one frame: a head that says how many pairs it has, the
+   lost post down the left, and its pairs beside it, best first, with a lit point on the line
+   between them. On a narrow screen the pairs go under the lost post. */
+.lost-group {
   --cut: 20px;
   --edge: var(--line-strong);
   --fill: var(--panel);
@@ -26,25 +27,86 @@
   clip-path: var(--clip-tr-bl);
 }
 
-.pair__band {
+.lost-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--line);
   background: linear-gradient(90deg, rgb(61 155 255 / 16%), transparent 70%);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
-/* The two listings side by side on a wide screen, the lost post first, a line between them. */
-.pair__listings {
-  position: relative;
+.lost-group__label {
+  color: var(--cyan);
+}
+
+.lost-group__count {
+  color: var(--text-soft);
+}
+
+.lost-group__body {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 20rem minmax(0, 1fr);
 }
 
-/* The link between the two: a lit point on the line. */
-.pair__listings::after {
+.lost-group__post {
+  min-width: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-right: 1px solid var(--line);
+}
+
+.lost-group__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The lost post stays in view beside its pairs while they scroll past. */
+.lost-group__post > .lost-group__list {
+  position: sticky;
+  top: calc(var(--header) + var(--space-4));
+}
+
+/* The group is the lost post's frame, so its card has none of its own, and its photo sits above
+   its facts, as wide as the column. */
+.lost-group__post .listing-card {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  clip-path: none;
+}
+
+.lost-group__post .listing-card__photo img,
+.lost-group__post .listing-card__no-photo {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+}
+
+.lost-group__pairs {
+  position: relative;
+  min-width: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+/* The link between the lost post and its pairs: a lit point on the line. */
+.lost-group__pairs::before {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 1.35rem;
+  left: 0;
+  top: 2.25rem;
   width: 0.7rem;
   height: 0.7rem;
   background: var(--cyan);
@@ -55,73 +117,81 @@
   transform: translate(-50%, -50%) rotate(45deg);
 }
 
-.pair__side {
-  min-width: 0;
-  padding: var(--space-4) var(--space-5) var(--space-5);
+/* The button that shows the rest of a lost post's pairs, and hides them again. The rest follow
+   it, so its arrow turns to point back up once they show. */
+.lost-group__more {
+  display: flex;
+  margin: var(--space-3) 0;
 }
 
-.pair__side + .pair__side {
-  border-left: 1px solid var(--line);
+.lost-group__more:last-child {
+  margin-bottom: 0;
 }
 
-.pair__label {
-  margin: 0 0 var(--space-3);
-  color: var(--cyan);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+.lost-group__more .icon {
+  transition: transform var(--quick) ease;
 }
 
-.pair__card {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.lost-group__more [aria-expanded="true"] .icon {
+  transform: rotate(180deg);
 }
 
-/* In a pair, each card puts its photo above its facts, so the two photos sit side by side; the
-   pair is the frame, so the cards have none of their own. */
-.pair .listing-card {
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  clip-path: none;
+.lost-group__more .text-button:focus-visible {
+  background: var(--tint);
+  color: var(--lit);
 }
 
-.pair .listing-card__photo img,
-.pair .listing-card__no-photo {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 3 / 2;
-}
-
-.pair > .match__reasons {
-  margin: 0;
-  padding: var(--space-4) var(--space-5) var(--space-5);
-  border-left: 0;
-  border-top: 1px solid var(--line);
-  background: rgb(61 155 255 / 7%);
-}
-
-/* On a phone the two listings stack, the lost post on top. */
-@media (max-width: 40rem) {
-  .pair__listings {
+/* On a narrower screen the pairs go under the lost post, and its card takes its usual shape. */
+@media (max-width: 60rem) {
+  .lost-group__body {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .pair__listings::after {
-    display: none;
+  .lost-group__post {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
   }
 
-  .pair__side {
-    padding: var(--space-4);
+  .lost-group__post > .lost-group__list {
+    position: static;
   }
 
-  .pair__side + .pair__side {
-    border-left: 0;
-    border-top: 1px solid var(--line);
+  .lost-group__post .listing-card {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .lost-group__post .listing-card__photo img,
+  .lost-group__post .listing-card__no-photo {
+    width: 10rem;
+    height: 10rem;
+    aspect-ratio: auto;
+  }
+
+  .lost-group__pairs::before {
+    left: 2.25rem;
+    top: 0;
+  }
+}
+
+/* On a phone every card puts its photo above its facts. */
+@media (max-width: 40rem) {
+  .lost-group__head,
+  .lost-group__post,
+  .lost-group__pairs {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .lost-group__post .listing-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .lost-group__post .listing-card__photo img,
+  .lost-group__post .listing-card__no-photo {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
   }
 }

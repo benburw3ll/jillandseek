@@ -39,13 +39,19 @@ export const PairRun = z.object({
 })
 export type PairRun = z.infer<typeof PairRun>
 
-/** The most pairs one answer holds. */
-export const MAX_PAIRS_LISTED = 200
+/**
+ * The most lost posts one answer holds. The cap is by lost post, never by pair: each lost post
+ * in an answer comes with every one of its pairs, so none is cut off part-way.
+ */
+export const MAX_LOST_POSTS_LISTED = 50
 
 /** The answer of `GET /api/pairs`, and of `POST /api/pairs` after it ran the pairing again. */
 export const PairList = z.object({
-  /** Best first. */
-  items: z.array(PairedListings).max(MAX_PAIRS_LISTED),
+  /**
+   * Every pair of the lost posts with the best pairs, at most `MAX_LOST_POSTS_LISTED` of them,
+   * grouped by lost post: the lost posts ordered by their best pair, each one's pairs best first.
+   */
+  items: z.array(PairedListings),
   /** What is held right now. */
   counts: z.object({
     /** Lost posts that are searched: kind `lost`, still at their source, not known to be another animal. */
@@ -54,6 +60,8 @@ export const PairList = z.object({
     others: z.number().int().min(0),
     /** Pairs stored. */
     pairs: z.number().int().min(0),
+    /** Lost posts with at least one pair stored. */
+    pairedLostPosts: z.number().int().min(0),
   }),
   /** Null until the pairing has run once. */
   lastRun: PairRun.nullable(),
