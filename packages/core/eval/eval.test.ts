@@ -100,6 +100,29 @@ describe('the generator', () => {
     }
   })
 
+  it("puts a shelter list in each dog's own town: strays taken in that week, with no colour (#77)", () => {
+    const strays = set.distractors.filter((d) => d.hard === 'shelter')
+    expect(strays).toHaveLength(set.dogs.length * DEFAULTS.shelterPerDog)
+    for (const d of strays) {
+      const dog = dogOf(d.forDogId as number)
+      const stray = listingOf(d.listingId)
+      expect(stray.kind).toBe('shelter-stray')
+      expect(stray.town).toBe(dog.lastSeenTown)
+      expect(stray.traits.colors).toEqual([])
+      expect(stray.traits.size).not.toBe('unknown')
+      expect(stray.traits.sex).not.toBe('unknown')
+      const days = (Date.parse(stray.postedAt as string) - Date.parse(dog.lastSeenAt)) / DAY_MS
+      expect(days).toBeGreaterThanOrEqual(0)
+      expect(days).toBeLessThanOrEqual(10)
+    }
+    // Without it the set is #18's: the same dogs and true listings, and no shelter list.
+    const plain = generateSet({ ...DEFAULTS, shelterPerDog: 0 })
+    expect(plain.listings).toHaveLength(set.listings.length - strays.length)
+    expect(plain.dogs).toEqual(set.dogs)
+    const noises = (s: typeof set) => s.truth.map((t) => `${t.dogId} ${t.noise.days}`).sort()
+    expect(noises(plain)).toEqual(noises(set))
+  })
+
   it('leaves sex and age unknown or wrong on some true listings, and writes found posts and sightings', () => {
     const sexes = new Set(set.truth.map((t) => t.noise.sex))
     const ages = new Set(set.truth.map((t) => t.noise.age))
