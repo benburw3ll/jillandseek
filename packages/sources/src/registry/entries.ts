@@ -57,7 +57,7 @@ const entries: SourceEntryInput[] = [
     access: 'automatic',
     collector: 'macc-strays',
     checkedOn: '2026-12-11',
-    checkNote: `${PETCONNECT} The list is titled "Stray Pets at MACC" and shows 30 animals a page. Every page of it is read in one read, at most once every 30 minutes, and no animal's own page.`,
+    checkNote: `${PETCONNECT} The list is titled "Stray Pets at MACC" and shows 30 animals a page. Every page of it is read in one read, at most once every 30 minutes. Since 2026-12-11 each dog's own page is read too, for the colour its card leaves out (#33): once per dog, never again, and at most 20 pages in one read. A dog's page answered a plain request in full. It loads a captcha script and carries no captcha in its own HTML, so the fetcher reads it only when the page holds the dog's description; a page without it is taken for a bot check and blocks the source.`,
     notes:
       'The stray list on 24PetConnect. First checked on 2026-11-26, when only its first page was read; a list longer than 30 dogs was then never read whole.',
   },

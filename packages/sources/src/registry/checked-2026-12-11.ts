@@ -20,7 +20,7 @@ const SHELTERLUV =
   "Shelterluv's robots file allows everything but /admin/, but its terms of use (version 1.1, effective 2026-10-08) forbid reaching its content by any technology or means other than the ones it provides or authorises, and high-volume automatic processes such as robots, spiders or scripts. So the list is not read."
 
 const CAPTCHA_SCRIPT =
-  "The app's fetcher first refused the page as a bot check, because the page loads a captcha script for its own forms; a second plain request showed the whole page was served, and no check was asked of the reader."
+  "The app's fetcher took the page for a bot check, because the page loads a captcha script for its own forms. One more plain request, with the same User-Agent, showed the whole page was served and no check was asked of the reader."
 
 const SQUARESPACE =
   "The site's robots file (Squarespace's) disallows only its config, search, account, api and static paths."
@@ -58,7 +58,7 @@ export const checked20261211: Record<string, Check> = {
       "The city's animal shelter page. It shows the animals now impounded: the shelter holds strays for Bloomington, Richfield, Eden Prairie and the Minneapolis-Saint Paul airport police.",
   },
   'marshmallow-animal-shelter-marshmallow-foundation': {
-    checkNote: `Its robots file asks for a crawl delay of 500 seconds and disallows only /email-addresses/ and /admin/. The site links no terms of use, and its platform's terms of service (RescueGroups, last updated 2020-06-07) bind the shelter and say nothing against automated reading. ${CAPTCHA_SCRIPT} The list said "Animals Found: None" on the day. The site's list of adoptable animals, in the same layout, shows only a name and a photo for each animal, so a collector would need each animal's own page, with the crawl delay kept. Cleared for a collector and not built: a follow-up issue has it.`,
+    checkNote: `Its robots file asks for a crawl delay of 500 seconds and disallows only /email-addresses/ and /admin/. The site links no terms of use, and its platform's terms of service (RescueGroups, last updated 2020-06-07) bind the shelter and say nothing against automated reading. ${CAPTCHA_SCRIPT} The list said "Animals Found: None" on the day. The site's list of adoptable animals, in the same layout, shows only a name and a photo for each animal, so a collector would need each animal's own page, at a pace the fetcher can't keep yet (it has no crawl delay). No collector was built, and whether to build one is the owner's call. It stays a link.`,
     url: 'https://www.marshmallowfoundation.org/animals/browse?special=Recent+Arrivals',
   },
   'humane-society-of-the-lakes': {
