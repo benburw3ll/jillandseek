@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import {
+  findTown,
   Instant,
   Listing,
   ListingCandidate,
@@ -158,6 +159,30 @@ export function listingsRepository(db: DatabaseSync) {
         }
         if (fullRead) result.gone = self.markGone(sourceId, keys, now)
         return result
+      })
+    },
+
+    /**
+     * Places every stored listing that names a town from the towns table and has no coordinates
+     * at that town, as a new read is placed (`placeAtTown`). It is for the listings stored before
+     * that, and above all the gone ones, which no sweep reads again. Returns how many it placed.
+     */
+    placeListingsAtTowns(): number {
+      const towns = db
+        .prepare('SELECT DISTINCT town FROM listings WHERE lat IS NULL AND lon IS NULL AND town IS NOT NULL')
+        .all() as { town: string }[]
+      if (towns.length === 0) return 0
+      return transaction(db, () => {
+        const place = db.prepare(
+          `UPDATE listings SET lat = :lat, lon = :lon, place_precision = 'town'
+           WHERE town = :town AND lat IS NULL AND lon IS NULL`,
+        )
+        let placed = 0
+        for (const { town } of towns) {
+          const found = findTown(town)
+          if (found !== null) placed += Number(place.run({ lat: found.lat, lon: found.lon, town }).changes)
+        }
+        return placed
       })
     },
 

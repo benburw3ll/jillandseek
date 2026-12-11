@@ -87,7 +87,7 @@ describe('pairing lost posts', () => {
     expect(item?.listing).toMatchObject({ id: near, kind: 'found', sourceKey: 'F-near' })
     expect(item?.pair).toMatchObject({ lostListingId: lost, listingId: near, computedAt: at(12) })
     expect(['strong', 'possible']).toContain(item?.pair.band)
-    expect(item?.pair.reasons).toContain('Found less than 1 km from where the lost post says the dog went missing')
+    expect(item?.pair.reasons).toContain('The same town as where the lost post says the dog went missing')
     expect(list.counts).toEqual({ lostPosts: 1, others: 4, pairs: 1 })
     expect(list.lastRun).toEqual({ ranAt: at(12), lostPosts: 1, compared: 4, kept: 1 })
   })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DogPatch, daysBefore, Instant, ListingCandidate, SourceEntry } from './index.ts'
+import { DogPatch, daysBefore, findTown, Instant, ListingCandidate, SourceEntry } from './index.ts'
 
 // Made-up values only: an invented source, an invented town and coordinates at 0, 0.
 const candidate = { sourceId: 'zorbulon-shelter', sourceKey: 'Z-1', url: 'https://shelter.example.com/z-1' }
@@ -24,6 +24,20 @@ describe('ListingCandidate', () => {
     expect(ListingCandidate.safeParse({ ...candidate, lat: 0, lon: 0 }).success).toBe(false)
     expect(ListingCandidate.safeParse({ ...candidate, lat: 0, lon: 0, placePrecision: 'town' }).success).toBe(true)
     expect(ListingCandidate.safeParse({ ...candidate, url: 'javascript:void(0)' }).success).toBe(false)
+  })
+
+  it('places a candidate that names a town and gives no coordinates at that town', () => {
+    const afton = findTown('Afton')
+    const c = ListingCandidate.parse({ ...candidate, town: 'afton' })
+    expect(c).toMatchObject({ lat: afton?.lat, lon: afton?.lon, placePrecision: 'town' })
+    // A town the table doesn't hold stays unplaced, and coordinates a source gave are kept.
+    expect(ListingCandidate.parse({ ...candidate, town: 'Quuxville' })).toMatchObject({
+      lat: null,
+      lon: null,
+      placePrecision: 'unknown',
+    })
+    const point = { ...candidate, town: 'Afton', lat: 0, lon: 0, placePrecision: 'point' as const }
+    expect(ListingCandidate.parse(point)).toMatchObject({ lat: 0, lon: 0, placePrecision: 'point' })
   })
 })
 

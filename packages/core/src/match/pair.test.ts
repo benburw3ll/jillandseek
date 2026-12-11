@@ -56,7 +56,7 @@ describe('scorePair', () => {
     expect(s.setAside).toBeNull()
     expect(keepsPair(s)).toBe(true)
     expect(s.reasons).toContain('Posted 2 days after the lost post')
-    expect(s.reasons).toContain('Found less than 1 km from where the lost post says the dog went missing')
+    expect(s.reasons).toContain('The same town as where the lost post says the dog went missing')
     expect(s.reasons).toContain('Breed: lab mix, close to Labrador')
   })
 
