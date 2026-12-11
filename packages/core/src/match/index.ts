@@ -8,4 +8,4 @@ export {
   type Search,
   scoreListing,
 } from './score.ts'
-export { type BreedRead, readBreeds, readColors } from './words.ts'
+export { type BreedRead, lookalikeOf, readBreeds, readColors } from './words.ts'

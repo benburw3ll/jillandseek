@@ -3,7 +3,7 @@ import type { Listing } from '../listing.ts'
 import type { Band, SetAsideReason } from '../match.ts'
 import { distanceKm } from '../towns.ts'
 import type { Age, PlacePrecision, Sex, Size } from '../traits.ts'
-import { readBreeds, readColors } from './words.ts'
+import { lookalikeOf, readBreeds, readColors } from './words.ts'
 
 // The matcher (#19): one listing scored against one search, as a ranking and never an
 // identification (ADR-0001 point 3). A search is a dog the owner entered, or a lost post searched
@@ -31,7 +31,9 @@ const WEIGHT = {
   distance: 3,
   farOff: 0.5,
   breed: 2,
+  breedAlike: 0.75,
   breedOff: 1,
+  breedOffMix: 0.5,
   color: 1.5,
   colorOff: 0.75,
   size: 0.75,
@@ -67,6 +69,9 @@ const POSSIBLE_AT = 3
 
 /** How many kilometres a place given only as a town or county may be off by. */
 const SLACK_KM: Record<PlacePrecision, number> = { point: 0, town: 3, county: 25, unknown: 0 }
+
+/** The share of the distance points a place known this roughly can earn for being near. */
+const NEAR_SHARE: Record<PlacePrecision, number> = { point: 1, town: 0.8, county: 0.35, unknown: 0 }
 
 export type Scored = {
   /** From 0 to 1, for ordering only. Never shown. */
@@ -186,13 +191,25 @@ function distancePart(search: Search, listing: Listing, how: How): Part {
   }
   const km = distanceKm({ lat: search.lat, lon: search.lon }, { lat: listing.lat, lon: listing.lon })
   const slack = SLACK_KM[search.placePrecision] + SLACK_KM[listing.placePrecision]
+  // Two places known only by their town say less than two points on a map: every post in a big
+  // town is "0 km" from every dog last seen there. So the nearness a rough place can add is
+  // capped by the rougher of the two.
+  const sure = Math.min(NEAR_SHARE[search.placePrecision], NEAR_SHARE[listing.placePrecision])
   // Decays with kilometres: about half the points at 15 km past the slack. A far place takes a
   // little away (down to -farOff), so a listing with no place never ranks below a far one.
-  const points = WEIGHT.distance * Math.exp(-Math.max(0, km - slack) / 22) - WEIGHT.farOff
-  const where = km < 1 ? 'less than 1 km' : `${Math.round(km)} km`
+  const points = WEIGHT.distance * sure * Math.exp(-Math.max(0, km - slack) / 22) - WEIGHT.farOff
   const from = how.lostPost
     ? 'where the lost post says the dog went missing'
     : `where ${pronoun(search.traits.sex)} was last seen`
+  // Neither place is finer than a town and both are the same one: a distance would be made up.
+  if (km < 1 && search.placePrecision !== 'point' && listing.placePrecision !== 'point') {
+    const area = search.placePrecision === 'county' || listing.placePrecision === 'county' ? 'county' : 'town'
+    return { points, reason: `The same ${area} as ${from}` }
+  }
+  // Between two points the distance is measured. A place known by its town or county is measured
+  // from its middle, so the number is only about right, and the reason says so.
+  const rough = search.placePrecision !== 'point' || listing.placePrecision !== 'point'
+  const where = km < 1 ? 'less than 1 km' : `${rough ? 'about ' : ''}${Math.round(km)} km`
   return { points, reason: `${verb(listing)} ${where} from ${from}` }
 }
 
@@ -205,7 +222,16 @@ function breedPart(dog: Search, listing: Listing): Part {
   }
   const shared = [...theirs.families].filter((f) => mine.families.has(f))
   const named = [...mine.families].join(' or ')
-  if (shared.length === 0) return { points: -WEIGHT.breedOff, reason: `Breed: ${said}, unlike ${named}` }
+  if (shared.length === 0) {
+    // Another breed that is easily taken for the dog's adds a little: breeds are named by eye.
+    const alike = lookalikeOf(theirs.families, mine.families)
+    if (alike !== null) {
+      return { points: WEIGHT.breedAlike, reason: `Breed: ${said}, easily taken for ${alike.mine}` }
+    }
+    // A mix on either side is named less surely than a pure breed, so it takes less away.
+    const off = mine.mix || theirs.mix ? WEIGHT.breedOffMix : WEIGHT.breedOff
+    return { points: -off, reason: `Breed: ${said}, unlike ${named}` }
+  }
   const same = listing.traits.breeds.some((w) => dog.traits.breeds.includes(w))
   // Named by its family ("lab mix, close to Labrador"), or by the dog's own word when the post
   // already used the family's name.

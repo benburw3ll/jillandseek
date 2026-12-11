@@ -3,7 +3,7 @@ import type { Dog } from '../dog.ts'
 import type { Listing } from '../listing.ts'
 import { type Age, type Sex, type Size, unknownTraits } from '../traits.ts'
 import { rankScored, scoreListing } from './score.ts'
-import { readBreeds, readColors } from './words.ts'
+import { lookalikeOf, readBreeds, readColors } from './words.ts'
 
 // A made-up dog and made-up listings at lat 0, lon 0. Nothing here is a real dog, post or place.
 
@@ -63,7 +63,11 @@ describe('scoreListing', () => {
     const s = scoreListing(dog, listing(), NOW)
     expect(s.setAside).toBeNull()
     expect(s.band).toBe('strong')
-    expect(s.reasons).toContain('Found 3 km from where she was last seen')
+    // The dog is placed by her town, so the distance is from the town's middle: about right.
+    expect(s.reasons).toContain('Found about 3 km from where she was last seen')
+    // Between two points on the map it is measured.
+    const pointed = scoreListing({ ...dog, placePrecision: 'point' }, listing(), NOW)
+    expect(pointed.reasons).toContain('Found 3 km from where she was last seen')
     expect(s.reasons).toContain('Breed: lab mix, close to Labrador')
     expect(s.reasons).toContain('Colour: tan, close to yellow')
   })
@@ -123,7 +127,7 @@ describe('scoreListing', () => {
     const wrongBreed = scoreListing(dog, withTraits({ breeds: ['beagle'] }), NOW).score
     const wrongColor = scoreListing(dog, withTraits({ colors: ['black'] }), NOW).score
     expect(scoreListing(dog, withTraits({ breeds: [] }), NOW).score).toBeGreaterThan(wrongBreed)
-    expect(scoreListing(dog, withTraits({ breeds: ['zorbulon hound'] }), NOW).score).toBeGreaterThan(wrongBreed)
+    expect(scoreListing(dog, withTraits({ breeds: ['zorbulon'] }), NOW).score).toBeGreaterThan(wrongBreed)
     expect(scoreListing(dog, withTraits({ colors: [] }), NOW).score).toBeGreaterThan(wrongColor)
     const farAway = scoreListing(dog, listing({ lat: 3 }), NOW).score
     const unplaced = scoreListing(dog, listing({ lat: null, lon: null, placePrecision: 'unknown' }), NOW).score
@@ -173,6 +177,42 @@ describe('scoreListing', () => {
   it('is pure: the same inputs give the same result', () => {
     expect(scoreListing(dog, listing(), NOW)).toEqual(scoreListing(dog, listing(), NOW))
   })
+
+  it('adds a little for a breed easily taken for the dog’s, between the same breed and an unlike one', () => {
+    const shepherd = { ...dog, traits: { ...dog.traits, breeds: ['german shepherd'] } }
+    const same = scoreListing(shepherd, withTraits({ breeds: ['german shepherd dog'] }), NOW)
+    const alike = scoreListing(shepherd, withTraits({ breeds: ['belgian malinois'] }), NOW)
+    const unlike = scoreListing(shepherd, withTraits({ breeds: ['beagle'] }), NOW)
+    expect(alike.reasons).toContain('Breed: belgian malinois, easily taken for German Shepherd')
+    expect(same.score).toBeGreaterThan(alike.score)
+    expect(alike.score).toBeGreaterThan(unlike.score)
+    // Easily taken for it still ranks above a post that names no breed at all.
+    expect(alike.score).toBeGreaterThan(scoreListing(shepherd, withTraits({ breeds: [] }), NOW).score)
+  })
+
+  it('takes less away for an unlike breed when either side is a mix', () => {
+    const pure = scoreListing(dog, withTraits({ breeds: ['beagle'] }), NOW)
+    const mix = scoreListing(dog, withTraits({ breeds: ['beagle mix'] }), NOW)
+    expect(mix.reasons).toContain('Breed: beagle mix, unlike Labrador')
+    expect(mix.score).toBeGreaterThan(pure.score)
+    expect(scoreListing(dog, withTraits({ breeds: [] }), NOW).score).toBeGreaterThan(mix.score)
+  })
+
+  it('says the same town, and no distance, when both places are known only by one town', () => {
+    const inTown = listing({ lat: 0, lon: 0, placePrecision: 'town' })
+    const s = scoreListing(dog, inTown, NOW)
+    expect(s.reasons[0]).toBe('The same town as where she was last seen')
+    // A point on the map 0 km away says more than a shared town does.
+    const atPoint = scoreListing({ ...dog, placePrecision: 'point' }, listing({ lat: 0, lon: 0 }), NOW)
+    expect(atPoint.reasons[0]).toBe('Found less than 1 km from where she was last seen')
+    expect(atPoint.score).toBeGreaterThan(s.score)
+    // A shared town still ranks above a post that can't be placed, and above a far town.
+    const unplaced = scoreListing(dog, listing({ lat: null, lon: null, placePrecision: 'unknown' }), NOW)
+    expect(s.score).toBeGreaterThan(unplaced.score)
+    expect(s.score).toBeGreaterThan(scoreListing(dog, listing({ lat: 1, lon: 0, placePrecision: 'town' }), NOW).score)
+    const lostPost = scoreListing(dog, inTown, NOW, { lostPost: true })
+    expect(lostPost.reasons[0]).toBe('The same town as where the lost post says the dog went missing')
+  })
 })
 
 describe('rankScored', () => {
@@ -192,7 +232,56 @@ describe('the word tables', () => {
     expect(readBreeds(['lab mix']).mix).toBe(true)
     expect(readBreeds(['GSD']).families.has('German Shepherd')).toBe(true)
     expect(readBreeds(['husky/shepherd']).families).toEqual(new Set(['Husky', 'German Shepherd']))
-    expect(readBreeds(['zorbulon hound']).families.size).toBe(0)
+    expect(readBreeds(['zorbulon']).families.size).toBe(0)
+    // A breed the tables don't hold still says what kind of dog its last word names.
+    expect([...readBreeds(['zorbulon hound']).families]).toEqual(['Hound'])
+  })
+
+  it('reads the breed words shelter software writes', () => {
+    expect([...readBreeds(['pit bull terrier']).families]).toEqual(['Pit Bull'])
+    expect(readBreeds(['pit bull terrier']).mix).toBe(false)
+    expect([...readBreeds(['german shepherd dog mix']).families]).toEqual(['German Shepherd'])
+    expect([...readBreeds(['chihuahua - smooth coated']).families]).toEqual(['Chihuahua'])
+    expect([...readBreeds(['jack (parson) russell terrier mix']).families]).toEqual(['Jack Russell'])
+    const cross = readBreeds(['maltese and poodle - miniature'])
+    expect(cross.families).toEqual(new Set(['Maltese', 'Poodle']))
+    expect(cross.mix).toBe(true)
+    // A longer name wins over a word inside it.
+    expect([...readBreeds(['american bulldog']).families]).toEqual(['American Bulldog'])
+    expect([...readBreeds(['flat-coated retriever']).families]).toEqual(['Flat-Coated Retriever'])
+    expect([...readBreeds(['mixed breed']).families]).toEqual([])
+    expect(readBreeds(['mixed breed']).mix).toBe(true)
+  })
+
+  it('reads the breed words owners write, and two breeds in one word as a mix', () => {
+    expect([...readBreeds(['frenchie']).families]).toEqual(['French Bulldog'])
+    expect([...readBreeds(['blue heeler']).families]).toEqual(['Australian Cattle Dog'])
+    expect([...readBreeds(['black lab']).families]).toEqual(['Labrador'])
+    expect(readBreeds(['maltipoo']).families).toEqual(new Set(['Maltese', 'Poodle']))
+    const two = readBreeds(['lab pit mix'])
+    expect(two.families).toEqual(new Set(['Labrador', 'Pit Bull']))
+    expect(two.mix).toBe(true)
+    expect(readBreeds(['collie husky']).mix).toBe(true)
+    expect(readBreeds(['lab x husky']).families).toEqual(new Set(['Labrador', 'Husky']))
+  })
+
+  it('names two families easily taken for one another, and none for unlike ones', () => {
+    const of = (word: string) => readBreeds([word]).families
+    expect(lookalikeOf(of('cane corso'), of('mastiff'))).toEqual({ theirs: 'Cane Corso', mine: 'Mastiff' })
+    expect(lookalikeOf(of('american bulldog'), of('pit mix'))).toEqual({ theirs: 'American Bulldog', mine: 'Pit Bull' })
+    expect(lookalikeOf(of('beagle'), of('labrador'))).toBeNull()
+    expect(lookalikeOf(of('zorbulon'), of('labrador'))).toBeNull()
+  })
+
+  it("never counts a shelter's bare terrier against a pit bull, or an English Shepherd as a German one", () => {
+    const of = (word: string) => readBreeds([word]).families
+    expect(lookalikeOf(of('terrier'), of('pit bull'))).toEqual({ theirs: 'Terrier', mine: 'Pit Bull' })
+    const pit = { ...dog, traits: { ...dog.traits, breeds: ['pit bull'] } }
+    const bare = scoreListing(pit, withTraits({ breeds: ['terrier', 'mix'] }), NOW)
+    expect(bare.reasons).toContain('Breed: terrier, mix, easily taken for Pit Bull')
+    expect([...of('english shepherd')]).toEqual(['English Shepherd'])
+    expect(lookalikeOf(of('english shepherd'), of('border collie'))).not.toBeNull()
+    expect([...of('tibetan terrier')]).toEqual(['Tibetan Terrier'])
   })
 
   it('reads colour words into families', () => {

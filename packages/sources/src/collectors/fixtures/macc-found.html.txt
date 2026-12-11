@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<!-- A made-up page in the markup shape of the 24PetConnect list of dogs the public reported found.
+     Every animal, id, place and photo URL here is invented. It is not a copy of any live page. -->
+<html lang="en">
+<head>
+  <meta name="title" content="Example Portal: Found Results">
+  <title>Example Portal</title>
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbarCSS">
+    <li class="nav-item navFound" onclick="AdoptableAnimals('MACCFoundPets')">
+      <a class="nav-link active" id="found-tab"><span>Pets Reported Found by the Public</span></a>
+    </li>
+  </nav>
+  <div class="container main-body">
+    <script>filterURLName = 'MACCFoundPets'</script>
+    <div class="gridResultContainer">
+      <h3 style="margin-top: 20px;" id="AnimalCountHeader">Animals: 1 - 2 of 2</h3>
+      <div class="gridResultsContinerInner">
+        <div class="gridResult" tabindex="0" id="Result_9100001" onclick="Details('MACCFoundPets', 'ZZFND1', '9100001')">
+          <img src="/image/200000001" alt="Image_9100001" id="AnimalImage_9100001" loading="lazy" />
+          <div class="line_AnimalID">
+            <span class="column_AnimalID  columnName_AnimalID  results">Animal ID</span><span class="ellipsis ellipsis_AnimalID results">: </span>
+            <span class="text_AnimalID results">9100001</span>
+            <br />
+          </div>
+          <div class="line_Gender">
+            <span class="column_Gender  columnName_Gender  results">Gender</span><span class="ellipsis ellipsis_Gender results">: </span>
+            <span class="text_Gender results">Male</span>
+            <br />
+          </div>
+          <div class="line_Breed">
+            <span class="column_Breed  columnName_Breed  results">Breed</span><span class="ellipsis ellipsis_Breed results">: </span>
+            <span class="text_Breed results">Quux Hound - Short Coated</span>
+            <br />
+          </div>
+          <div class="line_Color">
+            <span class="column_Color  columnName_Color  results">Color</span><span class="ellipsis ellipsis_Color results">: </span>
+            <span class="text_Color results">Brown</span>
+            <br />
+          </div>
+          <div class="line_DaysSinceFound">
+            <span class="column_DaysSinceFound  columnName_DaysSinceFound  results">Days Since Found</span><span class="ellipsis ellipsis_DaysSinceFound results">: </span>
+            <span class="text_DaysSinceFound results">11</span>
+            <br />
+          </div>
+          <div class="line_LocationFound">
+            <span class="column_LocationFound  columnName_LocationFound  results">Location Found</span><span class="ellipsis ellipsis_LocationFound results">: </span>
+            <span class="text_LocationFound results">Quux Avenue and Blorp Street</span>
+            <br />
+          </div>
+          <div class="line_Status">
+            <span class="column_Status  columnName_Status  results">Status</span><span class="ellipsis ellipsis_Status results">: </span>
+            <span class="text_Status results">Staying at a made-up home</span>
+            <br />
+          </div>
+          <div class="line_ViewType">
+            <span class="column_ViewType  columnName_ViewType  results">ViewType</span><span class="ellipsis ellipsis_ViewType results">: </span>
+            <span class="text_ViewType results">foundapet</span>
+            <br />
+          </div>
+        </div>
+        <div class="gridResult" tabindex="0" id="Result_9100002" onclick="Details('MACCFoundPets', 'ZZFND1', '9100002')">
+          <img src="/image/200000002" alt="Image_9100002" id="AnimalImage_9100002" loading="lazy" />
+          <div class="line_AnimalID">
+            <span class="column_AnimalID  columnName_AnimalID  results">Animal ID</span><span class="ellipsis ellipsis_AnimalID results">: </span>
+            <span class="text_AnimalID results">9100002</span>
+            <br />
+          </div>
+          <div class="line_Gender">
+            <span class="column_Gender  columnName_Gender  results">Gender</span><span class="ellipsis ellipsis_Gender results">: </span>
+            <span class="text_Gender results">Female</span>
+            <br />
+          </div>
+          <div class="line_Breed">
+            <span class="column_Breed  columnName_Breed  results">Breed</span><span class="ellipsis ellipsis_Breed results">: </span>
+            <span class="text_Breed results">Zorbulon Terrier</span>
+            <br />
+          </div>
+          <div class="line_Color">
+            <span class="column_Color  columnName_Color  results">Color</span><span class="ellipsis ellipsis_Color results">: </span>
+            <span class="text_Color results">Black/White</span>
+            <br />
+          </div>
+          <div class="line_DaysSinceFound">
+            <span class="column_DaysSinceFound  columnName_DaysSinceFound  results">Days Since Found</span><span class="ellipsis ellipsis_DaysSinceFound results">: </span>
+            <span class="text_DaysSinceFound results">2</span>
+            <br />
+          </div>
+          <div class="line_LocationFound">
+            <span class="column_LocationFound  columnName_LocationFound  results">Location Found</span><span class="ellipsis ellipsis_LocationFound results">: </span>
+            <span class="text_LocationFound results">200 Block Blorp Ave, Minneapolis, Mn 55400</span>
+            <br />
+          </div>
+          <div class="line_ViewType">
+            <span class="column_ViewType  columnName_ViewType  results">ViewType</span><span class="ellipsis ellipsis_ViewType results">: </span>
+            <span class="text_ViewType results">foundapet</span>
+            <br />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

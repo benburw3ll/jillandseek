@@ -55,7 +55,7 @@ describe('the macc-strays collector', () => {
     expect(collectorIds).toContain('macc-strays')
     expect(maccStrays.minIntervalMinutes).toBeGreaterThanOrEqual(30)
     const entry = registryEntries.find((e) => e.id === 'macc-strays')
-    expect(entry).toMatchObject({ access: 'automatic', collector: 'macc-strays', checkedOn: '2026-11-26' })
+    expect(entry).toMatchObject({ access: 'automatic', collector: 'macc-strays', checkedOn: '2026-12-11' })
     expect(entry?.checkNote).toMatch(/robots/)
     expect(entry?.checkNote).toMatch(/terms/)
     expect(checkRegistry(registryEntries, collectorIds)).toEqual([])

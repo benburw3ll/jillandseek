@@ -177,6 +177,25 @@ describe('listings', () => {
     expect(repo.listListings({ town: 'quuxville' }).items).toHaveLength(5)
     expect(() => repo.listListings({ cursor: 'not-a-cursor' })).toThrow('invalid cursor')
   })
+
+  it('places a stored listing that has a town and no coordinates when the data home opens', () => {
+    const home = tempHome()
+    const first = open(home)
+    first.repo.syncSources([source])
+    const placedId = first.repo.upsertListing(candidate('Z-1', { town: 'Afton' }), at(1)).id
+    const oldId = first.repo.upsertListing(candidate('Z-2', { town: 'Afton' }), at(1)).id
+    const unknownId = first.repo.upsertListing(candidate('Z-3', { town: 'Quuxville' }), at(1)).id
+    // A row as it was stored before a town gave a place.
+    first.db.prepare("UPDATE listings SET lat = NULL, lon = NULL, place_precision = 'unknown' WHERE id = ?").run(oldId)
+    first.close()
+    stores.pop()
+    const { repo } = open(home)
+    const placed = repo.getListing(placedId)
+    expect(placed?.placePrecision).toBe('town')
+    expect(repo.getListing(oldId)).toMatchObject({ lat: placed?.lat, lon: placed?.lon, placePrecision: 'town' })
+    expect(repo.getListing(unknownId)).toMatchObject({ lat: null, lon: null, placePrecision: 'unknown' })
+    expect(repo.placeListingsAtTowns()).toBe(0)
+  })
 })
 
 describe('sources', () => {

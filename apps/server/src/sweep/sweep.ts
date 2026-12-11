@@ -53,15 +53,17 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
     for (const collector of due) {
       const sourceId = collector.sourceId
       const source = deps.repo.getSource(sourceId)
-      if (source === null) continue
+      // Not active any more: a source read earlier in this sweep was blocked by the same site.
+      if (source === null || source.status !== 'active') continue
       deps.repo.markRead(sourceId, deps.now().toISOString())
       const t0 = Date.now()
       try {
         const pages = await collector.fetchPages(deps.fetcher.forSource(source.url))
+        const readAt = deps.now().toISOString()
         const candidates: ListingCandidateInput[] = []
         let invalid = 0
         for (const page of pages) {
-          for (const raw of collector.parse(page)) {
+          for (const raw of collector.parse(page, readAt)) {
             const parsed = ListingCandidate.safeParse({ ...raw, sourceId })
             if (parsed.success) candidates.push(parsed.data)
             else invalid++
@@ -69,7 +71,9 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
         }
         // A read with listings that failed the schema isn't trusted as full: nothing is marked gone.
         const full = invalid === 0 && (collector.isFullRead?.(pages) ?? true)
-        const r = deps.repo.recordRead(sourceId, candidates, full, deps.now().toISOString())
+        // A list that says it holds nothing is believed; a read that merely found nothing is not.
+        const empty = full && candidates.length === 0 && (collector.saysEmpty?.(pages) ?? false)
+        const r = deps.repo.recordRead(sourceId, candidates, full, deps.now().toISOString(), empty)
         counts.sourcesRead++
         counts.listingsSeen += r.seen
         counts.listingsNew += r.new
@@ -82,8 +86,19 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
       } catch (error) {
         const code = errorCode(error)
         errors.push({ sourceId, code })
-        if (error instanceof SourceBlocked) deps.repo.blockSource(sourceId, error.reason, deps.now().toISOString())
         deps.log(`sweep: source=${sourceId} failed code=${code} ms=${Date.now() - t0}`)
+        if (error instanceof SourceBlocked) {
+          // A site's "no" is the whole site's (ADR-0002): every source read from that host stops
+          // with this one, and each waits for the owner to clear it.
+          const at = deps.now().toISOString()
+          deps.repo.blockSource(sourceId, error.reason, at)
+          for (const other of deps.repo.listSources()) {
+            if (other.id === sourceId || other.access !== 'automatic' || other.status !== 'active') continue
+            if (hostOf(other.url) !== hostOf(source.url)) continue
+            deps.repo.blockSource(other.id, error.reason, at)
+            deps.log(`sweep: source=${other.id} blocked with=${sourceId}`)
+          }
+        }
       }
     }
   } finally {
@@ -114,6 +129,15 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
     }
   }
   return id
+}
+
+/** A source's host, or null for an address that can't be read as one. */
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).host
+  } catch {
+    return null
+  }
 }
 
 function errorCode(error: unknown): string {

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { ListingKind, SourceId, Species } from './kinds.ts'
 import { Instant } from './time.ts'
+import { findTown } from './towns.ts'
 import { checkPlace, Latitude, Longitude, PlacePrecision, Traits, unknownTraits } from './traits.ts'
 
 // A listing is one post or record that might be the dog (ADR-0005 point 2). It is unique by
@@ -33,11 +34,26 @@ const candidateFields = {
   contact: z.string().max(2000).nullable().default(null),
 }
 
+type Placed = { town: string | null; lat: number | null; lon: number | null; placePrecision: PlacePrecision }
+
+/**
+ * A place with a Minnesota town from the towns table and no coordinates of its own, put at that
+ * town, at town precision: the same place a dog entered with that town gets (`placeTown` in
+ * `dog.ts`). A place that already has coordinates, or a town the table doesn't hold, is unchanged.
+ * Without it a post that names only its town is never compared on distance.
+ */
+export function placeAtTown<T extends Placed>(place: T): T {
+  if (place.lat !== null || place.lon !== null || place.town === null) return place
+  const town = findTown(place.town)
+  return town === null ? place : { ...place, lat: town.lat, lon: town.lon, placePrecision: 'town' }
+}
+
 /**
  * What a collector gives for one post: a listing without the fields Jill and Seek sets itself
- * (`id`, `firstSeenAt`, `lastSeenAt`, `goneAt`). The repository's `upsertListing` takes it.
+ * (`id`, `firstSeenAt`, `lastSeenAt`, `goneAt`). The repository's `upsertListing` takes it. A
+ * candidate that names a town and gives no coordinates comes out placed at the town.
  */
-export const ListingCandidate = z.object(candidateFields).superRefine(checkPlace)
+export const ListingCandidate = z.object(candidateFields).superRefine(checkPlace).transform(placeAtTown)
 export type ListingCandidate = z.infer<typeof ListingCandidate>
 export type ListingCandidateInput = z.input<typeof ListingCandidate>
 
