@@ -14,8 +14,17 @@ export const userAgent = (version: string) => `JillAndSeek/${version} (+${REPO_U
 /** One page as the fetcher read it. */
 export type FetchedPage = { url: string; status: number; contentType: string; body: string }
 
+/** What a caller may say about one request. */
+export type GetOptions = {
+  /**
+   * What the page's own content looks like. A page that holds it may carry a captcha widget (a
+   * contact form's, say) without being taken for a challenge: see `isChallenge`.
+   */
+  holds?: RegExp
+}
+
 /** What a collector is given: reads pages of its own source, and nothing else. */
-export type Fetcher = { get(url: string): Promise<FetchedPage> }
+export type Fetcher = { get(url: string, options?: GetOptions): Promise<FetchedPage> }
 
 /** The source said no: 403, 429, a challenge page, or robots. The sweep marks it blocked. */
 export class SourceBlocked extends Error {
@@ -56,28 +65,42 @@ export type FetcherOptions = {
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_REDIRECTS = 3
 
-/** Words a bot-check or challenge page carries, even when it answers 200. */
+/** Words only a bot-check or challenge page carries, even when it answers 200. */
 const CHALLENGE_MARKERS = [
   /<title>\s*just a moment/i,
   /cf-chl|challenge-platform|cf_chl_opt/i,
   /attention required!? \| cloudflare/i,
   /_incapsula_resource|incapsula incident/i,
   /px-captcha|perimeterx/i,
-  /g-recaptcha|h-captcha|hcaptcha\.com|recaptcha\/api/i,
   /ddos protection by|checking your browser before accessing/i,
   /<title>[^<]*(captcha|access denied|are you a robot|bot check)[^<]*<\/title>/i,
-  /challenges\.cloudflare\.com|cf-turnstile/i,
   /captcha-delivery\.com/i,
   /sucuri_cloudproxy|sucuri website firewall/i,
   /\/akam\/\d+\//i,
 ]
 
+/** Words that say a captcha widget is somewhere on the page: a challenge's, or a form's. */
+const WIDGET_MARKERS = [
+  /g-recaptcha|h-captcha|hcaptcha\.com|recaptcha\/api/i,
+  /challenges\.cloudflare\.com|cf-turnstile/i,
+]
+
 /** Headers a bot-check answer carries. */
 const CHALLENGE_HEADERS = ['cf-mitigated', 'x-datadome', 'x-amzn-waf-action']
 
-export function isChallenge(headers: Headers, body: string): boolean {
+/**
+ * Whether an answer is a challenge. A challenge page stands in place of the content; a contact
+ * form's captcha sits beside it. So a captcha widget is taken for a challenge, as it always was,
+ * unless the caller said what the content looks like (`holds`) and the page has it. The headers
+ * and the challenge pages' own words always win. Nothing here answers or passes a check: a page
+ * with a widget is only read when its content is already there without one.
+ */
+export function isChallenge(headers: Headers, body: string, holds?: RegExp): boolean {
   if (CHALLENGE_HEADERS.some((h) => headers.get(h) !== null)) return true
-  return CHALLENGE_MARKERS.some((re) => re.test(body))
+  if (CHALLENGE_MARKERS.some((re) => re.test(body))) return true
+  if (!WIDGET_MARKERS.some((re) => re.test(body))) return false
+  // `search` ignores a pattern's lastIndex, so a global pattern gives the same answer every time.
+  return holds === undefined || body.search(holds) === -1
 }
 
 export type SharedFetcher = {
@@ -129,8 +152,8 @@ export function createFetcher(options: FetcherOptions): SharedFetcher {
     if (url.host !== host) throw new FetchFailed('other-host')
   }
 
-  /** Throws SourceBlocked for a "no" answer. */
-  async function refuseNo(res: Response): Promise<string> {
+  /** Throws SourceBlocked for a "no" answer. `holds` is what the page's content looks like, if the caller said. */
+  async function refuseNo(res: Response, holds?: RegExp): Promise<string> {
     if (res.status === 403 || res.status === 401) {
       await res.body?.cancel()
       throw new SourceBlocked('http-403')
@@ -145,7 +168,7 @@ export function createFetcher(options: FetcherOptions): SharedFetcher {
       throw new FetchFailed('too-large')
     }
     const body = await readCapped(res)
-    if (isChallenge(res.headers, body)) throw new SourceBlocked('challenge')
+    if (isChallenge(res.headers, body, holds)) throw new SourceBlocked('challenge')
     return body
   }
 
@@ -229,7 +252,7 @@ export function createFetcher(options: FetcherOptions): SharedFetcher {
       const host = source.host
       let blocked: SourceBlocked | null = null
       return {
-        async get(raw: string): Promise<FetchedPage> {
+        async get(raw: string, getOptions: GetOptions = {}): Promise<FetchedPage> {
           if (blocked !== null) throw blocked
           try {
             let url: URL
@@ -242,7 +265,7 @@ export function createFetcher(options: FetcherOptions): SharedFetcher {
               if (!isAllowed(await robotsFor(host), u.pathname + u.search)) throw new SourceBlocked('robots')
             }
             const { url: final, res } = await getFollowing(url, host, checkRobots)
-            const body = await refuseNo(res)
+            const body = await refuseNo(res, getOptions.holds)
             if (res.status < 200 || res.status >= 300) throw new FetchFailed(`http-${res.status}`)
             // An empty answer (a 202 or 204, say) is never a full read of anything.
             if (body.trim() === '') throw new FetchFailed('empty-page')

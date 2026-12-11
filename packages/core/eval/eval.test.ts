@@ -5,7 +5,7 @@ import { distanceKm, TOWNS } from '../src/towns.ts'
 import baseline from './baseline.json' with { type: 'json' }
 import { DEFAULTS } from './defaults.ts'
 import { BREEDS, COATS, generateSet } from './generate.ts'
-import { measure, newestFirst } from './measure.ts'
+import { measure, newestFirst, report } from './measure.ts'
 
 // The synthetic test set (#18). Every dog and listing in it is made up; places are town names
 // from the public towns table.
@@ -100,6 +100,29 @@ describe('the generator', () => {
     }
   })
 
+  it("puts a shelter list in each dog's own town: strays taken in that week, with no colour (#77)", () => {
+    const strays = set.distractors.filter((d) => d.hard === 'shelter')
+    expect(strays).toHaveLength(set.dogs.length * DEFAULTS.shelterPerDog)
+    for (const d of strays) {
+      const dog = dogOf(d.forDogId as number)
+      const stray = listingOf(d.listingId)
+      expect(stray.kind).toBe('shelter-stray')
+      expect(stray.town).toBe(dog.lastSeenTown)
+      expect(stray.traits.colors).toEqual([])
+      expect(stray.traits.size).not.toBe('unknown')
+      expect(stray.traits.sex).not.toBe('unknown')
+      const days = (Date.parse(stray.postedAt as string) - Date.parse(dog.lastSeenAt)) / DAY_MS
+      expect(days).toBeGreaterThanOrEqual(0)
+      expect(days).toBeLessThanOrEqual(10)
+    }
+    // Without it the set is #18's: the same dogs and true listings, and no shelter list.
+    const plain = generateSet({ ...DEFAULTS, shelterPerDog: 0 })
+    expect(plain.listings).toHaveLength(set.listings.length - strays.length)
+    expect(plain.dogs).toEqual(set.dogs)
+    const noises = (s: typeof set) => s.truth.map((t) => `${t.dogId} ${t.noise.days}`).sort()
+    expect(noises(plain)).toEqual(noises(set))
+  })
+
   it('leaves sex and age unknown or wrong on some true listings, and writes found posts and sightings', () => {
     const sexes = new Set(set.truth.map((t) => t.noise.sex))
     const ages = new Set(set.truth.map((t) => t.noise.age))
@@ -114,15 +137,25 @@ describe('the measure', () => {
   it('scores a perfect matcher at full recall and rank 1, and a reversed one worse', () => {
     const perfect = measure(set, (dog, listings) => {
       const wanted = new Set(set.truth.filter((t) => t.dogId === dog.id).map((t) => t.listingId))
-      return [...listings].sort((a, b) => Number(wanted.has(b.id)) - Number(wanted.has(a.id))).map((l) => l.id)
+      return [...listings]
+        .sort((a, b) => Number(wanted.has(b.id)) - Number(wanted.has(a.id)))
+        .map((l) => ({ listingId: l.id, band: wanted.has(l.id) ? ('strong' as const) : ('weak' as const) }))
     })
-    expect(perfect).toMatchObject({ recallAt5: 1, recallAt20: 1 })
+    expect(perfect).toMatchObject({ recallAt5: 1, recallAt20: 1, otherStrong: 0, otherPossible: 0 })
+    expect(perfect.trueBands).toEqual({ strong: set.truth.length, possible: 0, weak: 0 })
     expect(perfect.medianRank).toBeLessThanOrEqual(2)
     const reversed = measure(set, (dog, listings) => newestFirst(dog, listings).reverse())
     expect(reversed.recallAt20).toBeLessThan(1)
   })
 
-  it('keeps baseline.json equal to the newest-first figures for the default set', () => {
-    expect(baseline).toEqual({ matcher: 'newest-first', ...measure(set, newestFirst) })
+  it('counts the other listings a matcher bands strong or possible, per dog, and gives no bands for the baseline', () => {
+    const everything = measure(set, (_dog, listings) => listings.map((l) => ({ listingId: l.id, band: 'possible' })))
+    expect(everything.otherStrong).toBe(0)
+    expect(everything.otherPossible).toBe((set.listings.length * set.dogs.length - set.truth.length) / set.dogs.length)
+    expect(measure(set, newestFirst)).toMatchObject({ otherStrong: null, otherPossible: null, trueBands: null })
+  })
+
+  it('keeps baseline.json equal to the figures for the default set', () => {
+    expect(baseline).toEqual(report(set, DEFAULTS.now))
   })
 })

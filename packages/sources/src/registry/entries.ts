@@ -1,4 +1,6 @@
 import type { SourceEntryInput } from '@jillandseek/core'
+import { CHECKED_ON, checked20261211, holderNotes } from './checked-2026-12-11.ts'
+import { found20261127 } from './found-2026-11-27.ts'
 
 // The registry: every source Jill and Seek knows about, read or not (ADR-0002 point 6). Each entry
 // says how it may be read and, where it was checked, what robots rules and terms said and when.
@@ -44,7 +46,7 @@ function city(id: string, name: string, url: string, robots: string): SourceEntr
   }
 }
 
-export const registryEntries: SourceEntryInput[] = [
+const entries: SourceEntryInput[] = [
   // The cities and shelters.
   {
     id: 'macc-strays',
@@ -55,7 +57,7 @@ export const registryEntries: SourceEntryInput[] = [
     access: 'automatic',
     collector: 'macc-strays',
     checkedOn: '2026-12-11',
-    checkNote: `${PETCONNECT} The list is titled "Stray Pets at MACC" and shows 30 animals a page. Every page of it is read in one read, at most once every 30 minutes, and no animal's own page.`,
+    checkNote: `${PETCONNECT} The list is titled "Stray Pets at MACC" and shows 30 animals a page. Every page of it is read in one read, at most once every 30 minutes. Since 2026-12-11 each dog's own page is read too, for the colour its card leaves out (#33): once per dog, never again, and at most 20 pages in one read. A dog's page answered a plain request in full. It loads a captcha script and carries no captcha in its own HTML, so the fetcher reads it only when the page holds the dog's description; a page without it is taken for a bot check and blocks the source.`,
     notes:
       'The stray list on 24PetConnect. First checked on 2026-11-26, when only its first page was read; a list longer than 30 dogs was then never read whole.',
   },
@@ -88,7 +90,7 @@ export const registryEntries: SourceEntryInput[] = [
   {
     id: 'animal-humane-society',
     name: 'Animal Humane Society',
-    url: 'https://www.animalhumanesociety.org/',
+    url: 'https://www.animalhumanesociety.org/lost-and-found/lost-and-found-pet-resources',
     region: 'Twin Cities metro',
     listingKinds: ['shelter-stray', 'found', 'lost'],
     access: 'link',
@@ -99,7 +101,7 @@ export const registryEntries: SourceEntryInput[] = [
   {
     id: 'saint-paul-animal-control',
     name: 'Saint Paul Animal Care and Control',
-    url: 'https://www.stpaul.gov/',
+    url: 'https://www.stpaul.gov/departments/safety-inspections/animal-control-information/lost-and-found-pets',
     region: 'Saint Paul',
     listingKinds: ['shelter-stray'],
     access: 'link',
@@ -131,28 +133,38 @@ export const registryEntries: SourceEntryInput[] = [
   city(
     'rochester',
     'Rochester',
-    'https://www.rochestermn.gov/',
+    'https://rochestermn.gov/home-property-utilities/animal-control-licenses/',
     'Robots disallow only system paths (/bin/, /config/, /install/, /umbraco/, /views/, /sandbox/).',
   ),
-  city('duluth', 'Duluth', 'https://duluthmn.gov/', NO_ROBOTS),
+  city('duluth', 'Duluth', 'https://duluthmn.gov/police/information-services/animal-control/', NO_ROBOTS),
   city(
     'bloomington',
     'Bloomington',
-    'https://www.bloomingtonmn.gov/',
+    'https://www.bloomingtonmn.gov/node/5898',
     'Robots allow the generic agent (rules list only theme files).',
   ),
-  city('brooklyn-park', 'Brooklyn Park', 'https://www.brooklynpark.org/', 'Robots disallow only event-calendar views.'),
-  city('plymouth', 'Plymouth', 'https://www.plymouthmn.gov/', REFUSED),
+  city(
+    'brooklyn-park',
+    'Brooklyn Park',
+    'https://www.brooklynpark.org/animal-control-2/',
+    'Robots disallow only event-calendar views.',
+  ),
+  city(
+    'plymouth',
+    'Plymouth',
+    'https://www.plymouthmn.gov/departments/public-safety/police-/regulations-enforcement/animal-control?locale=en',
+    REFUSED,
+  ),
   city('woodbury', 'Woodbury', 'https://www.woodburymn.gov/', CHALLENGE),
   city('maple-grove', 'Maple Grove', 'https://www.maplegrovemn.gov/', ADMIN),
   city('blaine', 'Blaine', 'https://www.blainemn.gov/', ADMIN),
-  city('lakeville', 'Lakeville', 'https://www.lakevillemn.gov/', ADMIN),
+  city('lakeville', 'Lakeville', 'https://lakevillemn.gov/1507/Animal-Control', ADMIN),
 
   // Lost-pet sites and groups.
   {
     id: 'lost-dogs-minnesota',
     name: 'Lost Dogs Minnesota',
-    url: 'https://www.facebook.com/',
+    url: 'https://www.facebook.com/LDoMN/',
     region: 'Minnesota',
     listingKinds: ['lost', 'found', 'sighting'],
     access: 'capture',
@@ -281,4 +293,17 @@ export const registryEntries: SourceEntryInput[] = [
     checkedOn: '2026-11-26',
     checkNote: 'Robots disallow everything for the generic agent (ADR-0002), so it is not read.',
   },
+
+  // The places the research of 2026-11-27 found, none of them checked (#52).
+  ...found20261127,
 ]
+
+/** An entry with the check of 2026-12-11 laid over it, where it had one (#31, #49, #51). */
+function withCheck(entry: SourceEntryInput): SourceEntryInput {
+  const check = checked20261211[entry.id]
+  const notes = holderNotes[entry.id]
+  if (check === undefined) return notes === undefined ? entry : { ...entry, notes }
+  return { ...entry, ...check, checkedOn: CHECKED_ON }
+}
+
+export const registryEntries: SourceEntryInput[] = entries.map(withCheck)

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { findTown, type ListingCandidateInput } from '@jillandseek/core'
+import { findTown, type ListingCandidateInput, MAX_LOST_POSTS_LISTED } from '@jillandseek/core'
 import { afterEach, describe, expect, it } from 'vitest'
 import { openStore, type Store } from './store.ts'
 
@@ -88,7 +88,7 @@ describe('pairing lost posts', () => {
     expect(item?.pair).toMatchObject({ lostListingId: lost, listingId: near, computedAt: at(12) })
     expect(['strong', 'possible']).toContain(item?.pair.band)
     expect(item?.pair.reasons).toContain('The same town as where the lost post says the dog went missing')
-    expect(list.counts).toEqual({ lostPosts: 1, others: 4, pairs: 1 })
+    expect(list.counts).toEqual({ lostPosts: 1, others: 4, pairs: 1, pairedLostPosts: 1 })
     expect(list.lastRun).toEqual({ ranAt: at(12), lostPosts: 1, compared: 4, kept: 1 })
   })
 
@@ -104,7 +104,7 @@ describe('pairing lost posts', () => {
     // A full read of the source that no longer has the lost post marks it gone.
     expect(repo.markGone(source.id, ['F-1'], at(14))).toBe(1)
     expect(repo.pairLostListings(at(14))).toMatchObject({ lostPosts: 0, kept: 0 })
-    expect(repo.listPairs().counts).toEqual({ lostPosts: 0, others: 1, pairs: 0 })
+    expect(repo.listPairs().counts).toEqual({ lostPosts: 0, others: 1, pairs: 0, pairedLostPosts: 0 })
 
     // Back at its source, with a second lost post. Then the found listing they were paired with
     // becomes a lost post itself: it is no longer the other side of any pair.
@@ -135,12 +135,16 @@ describe('pairing lost posts', () => {
 
   it('says what is held and when it last ran, also with no lost post', () => {
     const { repo } = open()
-    expect(repo.listPairs()).toEqual({ items: [], counts: { lostPosts: 0, others: 0, pairs: 0 }, lastRun: null })
+    expect(repo.listPairs()).toEqual({
+      items: [],
+      counts: { lostPosts: 0, others: 0, pairs: 0, pairedLostPosts: 0 },
+      lastRun: null,
+    })
     repo.upsertListing(post('F-1'), at(11))
     expect(repo.pairLostListings(at(12))).toEqual({ lostPosts: 0, compared: 0, kept: 0, failed: 0 })
     expect(repo.listPairs()).toEqual({
       items: [],
-      counts: { lostPosts: 0, others: 1, pairs: 0 },
+      counts: { lostPosts: 0, others: 1, pairs: 0, pairedLostPosts: 0 },
       lastRun: { ranAt: at(12), lostPosts: 0, compared: 0, kept: 0 },
     })
   })
@@ -153,7 +157,46 @@ describe('pairing lost posts', () => {
     expect(repo.pairLostListings(at(12))).toMatchObject({ lostPosts: 1, compared: 1, kept: 1 })
     const list = repo.listPairs()
     expect(list.items.map((i) => [i.pair.lostListingId, i.pair.listingId])).toEqual([[lost, unclear]])
-    expect(list.counts).toEqual({ lostPosts: 1, others: 1, pairs: 1 })
+    expect(list.counts).toEqual({ lostPosts: 1, others: 1, pairs: 1, pairedLostPosts: 1 })
+  })
+
+  it('answers each lost post with all its pairs, by its best pair, and caps by lost post', () => {
+    const { db, repo } = open()
+    const found = ['F-1', 'F-2', 'F-3'].map((k) => repo.upsertListing(post(k), at(11)).id) as [number, number, number]
+    const lost = (key: string) => repo.upsertListing(lostPost(key), at(10)).id
+    const store = db.prepare(
+      `INSERT INTO pairs (lost_listing_id, listing_id, score, band, reasons, computed_at)
+       VALUES (?, ?, ?, 'possible', '["A made-up reason"]', ?)`,
+    )
+    // Scores are set by hand, so the order is known: A's worst pair is below every pair of the
+    // lost posts after it, and still comes with A.
+    const a = lost('L-A')
+    store.run(a, found[0], 0.5, at(12))
+    store.run(a, found[1], 0.9, at(12))
+    store.run(a, found[2], 0.6, at(12))
+    const b = lost('L-B')
+    store.run(b, found[0], 0.95, at(12))
+    const middle = Array.from({ length: MAX_LOST_POSTS_LISTED - 2 }, (_, i) => {
+      const id = lost(`L-M${i}`)
+      store.run(id, found[0], 0.7, at(12))
+      return id
+    })
+    // The worst lost post is past the cap, and none of its pairs is answered.
+    const last = lost('L-Z')
+    store.run(last, found[0], 0.3, at(12))
+    store.run(last, found[1], 0.2, at(12))
+
+    const list = repo.listPairs()
+    expect(list.items.map((i) => [i.pair.lostListingId, i.pair.listingId])).toEqual([
+      [b, found[0]],
+      [a, found[1]],
+      [a, found[2]],
+      [a, found[0]],
+      ...middle.map((id) => [id, found[0]]),
+    ])
+    expect(new Set(list.items.map((i) => i.lost.id)).size).toBe(MAX_LOST_POSTS_LISTED)
+    expect(list.items.some((i) => i.lost.id === last)).toBe(false)
+    expect(list.counts).toMatchObject({ pairs: MAX_LOST_POSTS_LISTED + 4, pairedLostPosts: MAX_LOST_POSTS_LISTED + 1 })
   })
 
   it('keeps the last pairs of a lost post whose pairing fails, and pairs the others', () => {

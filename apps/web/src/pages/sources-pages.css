@@ -263,7 +263,8 @@
   text-transform: uppercase;
 }
 
-/* The Sources page: the counts as three readouts, then the registry as a table. */
+/* The Sources page: the counts as three readouts, then the filter and the registry as a table in
+   each of three groups. */
 
 .coverage {
   display: grid;
@@ -383,23 +384,132 @@
   white-space: nowrap;
 }
 
-/* The sources that are read by themselves are the ones that bring listings: lit, with a light. */
-.source--automatic .source__access {
-  color: var(--lit);
-  font-weight: 600;
+/* The filter: one field over the groups, and what it found under it. */
+.source-filter {
+  max-width: 30rem;
 }
 
-.source--automatic .source__access::before {
+/* The groups (#46): a bar with the words, a line running out and the count. The automatic
+   group's bar has a light, since those are the sources that bring listings; the capture and link
+   groups' bar is a button that folds, with a mark that turns when it opens. */
+.source-group {
+  margin-top: var(--space-8);
+}
+
+.source-group__title {
+  margin: 0 0 var(--space-2);
+  font-size: 1.125rem;
+  letter-spacing: 0.18em;
+}
+
+.source-group__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control);
+  padding: 0 var(--space-2);
+}
+
+.source-group__fold {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+  cursor: pointer;
+  transition:
+    color var(--quick) ease,
+    background-color var(--quick) ease;
+}
+
+.source-group__fold:hover {
+  background-color: var(--tint);
+  color: var(--lit);
+}
+
+.source-group__fold .icon {
+  color: var(--cyan);
+  transition: transform var(--quick) ease;
+}
+
+.source-group__fold[aria-expanded="true"] .icon {
+  transform: rotate(90deg);
+}
+
+.source-group__light {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+
+.source-group__light::before {
   content: "";
-  display: inline-block;
-  width: 0.5em;
-  height: 0.5em;
-  margin-right: 0.6em;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 50%;
   background: var(--cyan);
   box-shadow: 0 0 10px var(--cyan);
-  vertical-align: 0.1em;
   animation: pulse 2.4s ease-in-out infinite var(--motion);
+}
+
+.source-group__words {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.source-group__words::after {
+  content: "";
+  flex: 1;
+  min-width: var(--space-4);
+  height: 1px;
+  background: linear-gradient(90deg, var(--line-strong), transparent);
+}
+
+.source-group__count {
+  flex: none;
+  color: var(--lit);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+
+/* The link group leads with the place each covers, the column it is sorted by. A run of one
+   place's sources names it brightly once, then dimly. */
+.sources-table--link tbody td:first-child {
+  min-width: 9rem;
+  padding-left: var(--space-3);
+}
+
+.sources-table.sources-table--link tbody th {
+  padding-left: 0;
+}
+
+.sources-table--link thead th:last-child,
+.sources-table--link tbody td:last-child {
+  text-align: left;
+}
+
+.source__region--repeat {
+  color: var(--text-dim);
+}
+
+/* A source the filter found by its notes alone shows them, so the owner sees why. */
+.source__notes {
+  max-width: 40rem;
+  margin: var(--space-1) 0 0;
+  color: var(--text-soft);
+  font-size: var(--size-small);
+  font-weight: 400;
 }
 
 .source__status {
@@ -535,17 +645,27 @@
     grid-column: 2;
   }
 
-  .source--automatic .source__access::before {
-    /* The column's name takes the place of the light here; the weight still marks the row. */
-    content: attr(data-label);
-    display: block;
-    width: auto;
-    height: auto;
-    margin: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    vertical-align: baseline;
-    animation: none;
+  .source-group__title {
+    font-size: 1rem;
+    letter-spacing: 0.12em;
+  }
+
+  /* In the link group the source's name still comes first, and the place under it. */
+  .sources-table--link tbody tr {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sources-table--link tbody th {
+    order: -1;
+  }
+
+  .sources-table--link tbody td:first-child {
+    min-width: 0;
+    padding-left: 0;
+  }
+
+  .source__region--repeat {
+    color: inherit;
   }
 }

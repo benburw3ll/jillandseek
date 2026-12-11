@@ -1,12 +1,14 @@
 import { type Age, findTown, type ListingCandidateInput, type Sex, type Size } from '@jillandseek/core'
 import { type HTMLElement, parse as parseHtml } from 'node-html-parser'
-import type { Collector } from '../collector.ts'
+import type { Collector, ListingDetail } from '../collector.ts'
 import type { FetchedPage, Fetcher } from '../fetcher/fetcher.ts'
 
 // One reader for 24PetConnect's list pages (#31): a shelter's strays, and the found and lost
 // reports the public files with it. Every list has the same grid of cards, 30 to a page, under a
 // line that counts them ("Animals: 1 - 30 of 34"); the cards differ only in which fields they
-// carry. A list is read whole, page after page, in one read of its source.
+// carry. A list is read whole, page after page, in one read of its source. A stray's card has no
+// colour, so a stray list also reads each dog's own page once, for the colour words (#33); a
+// report's card gives the colour, and its list never asks for a dog's page.
 
 const ORIGIN = 'https://24petconnect.com'
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -213,7 +215,58 @@ export function saysEmptyPetConnectList(pages: FetchedPage[]): boolean {
   return isFullPetConnectRead(pages) && countLine(pages[0]?.body ?? '')?.of === 0
 }
 
-/** The collector for one 24PetConnect list. */
+/**
+ * A dog's page holds its Description field. The page also loads a captcha script for its own
+ * contact form, so the fetcher is told what the content looks like: a page without the field, or
+ * with a challenge's own words, is still a challenge and blocks the source.
+ */
+export const PET_CONNECT_DETAIL_HOLDS = /class="[^"]*\btext_Description\b/
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * The colour words on a dog's own page, as posted and lower-cased. The Description reads, in the
+ * site's fixed wording, "My name is <name>. I am a <sex words>, <colour words> <breed words>[ mix]."
+ * The colour words sit between the comma after the sex and the breed the list card gave
+ * (`breeds`, the card's words), joined by "and", "/" or ",". A description that doesn't read that
+ * way (no comma after the sex, the card's breed not in it) gives none: the colour stays unknown.
+ */
+export function parsePetConnectColors(body: string, breeds: readonly string[]): string[] {
+  const field = parseHtml(body).querySelector('.text_Description')
+  const breed = breeds[0]
+  if (field === null || breed === undefined) return []
+  const description = parseHtml(field.innerHTML.replace(/<br\s*\/?>/gi, ' '))
+    .text.replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+  // Only sex words may stand before the comma: with any words allowed there, a sentence that left
+  // the sex out would lose its first colour to that slot.
+  const rest =
+    /(?:^|\.\s)i am an? (?:(?:spayed|neutered|intact|unaltered|altered) )?(?:male|female|unknown)[^,.]*,(.+?)\.?$/
+      .exec(description)?.[1]
+      ?.trim()
+  if (rest === undefined) return []
+  const at = new RegExp(`(?:^|\\s)${escapeRegExp(breed)}(?=$|[\\s/,])`).exec(rest)
+  const colours = at === null ? '' : rest.slice(0, at.index).trim()
+  if (!/^[a-z][a-z /,&'-]*$/.test(colours)) return []
+  const found = colours
+    .split(/\s+and\s+|[/,&]/)
+    .map((w) => w.trim())
+    .filter(Boolean)
+  return found.some((w) => w.length > 60) ? [] : found.slice(0, 20)
+}
+
+/** Reads one stray's own page for its colour words. A listing whose address isn't a dog's page has none to read. */
+async function readPetConnectDetail(
+  fetcher: Fetcher,
+  listing: { url: string; traits: { breeds: string[] } },
+): Promise<ListingDetail | null> {
+  if (!listing.url.startsWith(`${ORIGIN}/`) || !listing.url.includes('/Details/')) return null
+  const page = await fetcher.get(listing.url, { holds: PET_CONNECT_DETAIL_HOLDS })
+  return { colors: parsePetConnectColors(page.body, listing.traits.breeds) }
+}
+
+/** The collector for one 24PetConnect list. Only a stray list reads its dogs' own pages. */
 export function petConnectCollector(list: PetConnectList): Collector {
   return {
     id: list.id,
@@ -223,5 +276,6 @@ export function petConnectCollector(list: PetConnectList): Collector {
     parse: (page, readAt) => parsePetConnectList(page, list, readAt),
     isFullRead: isFullPetConnectRead,
     saysEmpty: saysEmptyPetConnectList,
+    ...(list.kind === 'shelter-stray' ? { readDetail: readPetConnectDetail } : {}),
   }
 }

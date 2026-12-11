@@ -154,6 +154,33 @@ describe('the fetcher', () => {
     expect(f.seen.map((s) => s.path)).toEqual(['/robots.txt', '/strays'])
   })
 
+  describe('a page with a captcha widget beside its content', () => {
+    // A made-up content page that loads a captcha script for its own contact form.
+    const content =
+      '<html><head><script src="https://captcha.example.com/recaptcha/api.js"></script></head>' +
+      '<body><span class="text_Description details">I am a made-up dog.</span><form class="g-recaptcha"></form></body></html>'
+    const holds = /class="[^"]*\btext_Description\b/
+
+    it('is read when the caller says what its content looks like and the page has it', async () => {
+      const f = await fake({ '/robots.txt': robots(''), '/dog': text(content) })
+      const page = await f.fetcher.forSource(SOURCE).get('https://pound.example.com/dog', { holds })
+      expect(page.body).toBe(content)
+    })
+
+    it.each([
+      ['without `holds`', content, undefined],
+      ['when its content is not there', content.replace('text_Description', 'text_Other'), holds],
+      ['when a challenge marker is there too, whatever it holds', `<title>Just a moment...</title>${content}`, holds],
+    ])('is a challenge %s, and the source is blocked', async (_name, body, given) => {
+      const f = await fake({ '/robots.txt': robots(''), '/dog': text(body), '/other': text('ok') })
+      const fetcher = f.fetcher.forSource(SOURCE)
+      await expect(fetcher.get('https://pound.example.com/dog', { holds: given })).rejects.toMatchObject({
+        reason: 'challenge',
+      })
+      await expect(fetcher.get('https://pound.example.com/other')).rejects.toMatchObject({ reason: 'challenge' })
+    })
+  })
+
   it('refuses http, another host, and a redirect to either', async () => {
     const f = await fake({
       '/robots.txt': robots(''),

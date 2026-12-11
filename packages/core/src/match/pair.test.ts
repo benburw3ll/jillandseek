@@ -92,6 +92,18 @@ describe('scorePair', () => {
     expect(keepsPair(s)).toBe(false)
   })
 
+  it('does not keep a stray of an unlike breed that only town, week, size and sex agree with (#77)', () => {
+    const stray = post({
+      kind: 'shelter-stray',
+      traits: { breeds: ['beagle mix'], colors: [], size: 'large', sex: 'female', age: 'adult' },
+    })
+    const s = scorePair(lost, stray, NOW)
+    expect(s.band).toBe('weak')
+    expect(keepsPair(s)).toBe(false)
+    // The same stray with a colour that agrees is kept: shelters mislabel breeds.
+    expect(keepsPair(scorePair(lost, { ...stray, traits: { ...stray.traits, colors: ['tan'] } }, NOW))).toBe(true)
+  })
+
   it('uses when the lost post was first read when it gives no date', () => {
     const undated = { ...lost, postedAt: null }
     expect(searchOfLostPost(undated).lastSeenAt).toBe(lost.firstSeenAt)

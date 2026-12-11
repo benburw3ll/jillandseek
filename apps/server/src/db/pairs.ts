@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import {
   Instant,
   keepsPair,
-  MAX_PAIRS_LISTED,
+  MAX_LOST_POSTS_LISTED,
   Pair,
   type PairedListings,
   PairList,
@@ -123,14 +123,23 @@ export function pairsRepository(db: DatabaseSync) {
     },
 
     /**
-     * The pairs best first, at most `MAX_PAIRS_LISTED`, each with both its listings; what is held
-     * right now; and the last run, or null before the first.
+     * Every pair of the `MAX_LOST_POSTS_LISTED` lost posts with the best pairs, each with both
+     * its listings, grouped by lost post: the lost posts ordered by their best pair, each one's
+     * pairs best first. The cap is by lost post, so no lost post's pairs are cut off part-way.
+     * Then what is held right now, and the last run, or null before the first.
      */
     listPairs(): PairList {
       const pairs = (
         db
-          .prepare('SELECT * FROM pairs ORDER BY score DESC, lost_listing_id, listing_id LIMIT ?')
-          .all(MAX_PAIRS_LISTED) as Row[]
+          .prepare(
+            `WITH shown AS (
+               SELECT lost_listing_id, MAX(score) AS best FROM pairs GROUP BY lost_listing_id
+               ORDER BY best DESC, lost_listing_id LIMIT ?
+             )
+             SELECT pairs.* FROM pairs JOIN shown USING (lost_listing_id)
+             ORDER BY shown.best DESC, pairs.lost_listing_id, pairs.score DESC, pairs.listing_id`,
+          )
+          .all(MAX_LOST_POSTS_LISTED) as Row[]
       ).map(pairFromRow)
       const ids = [...new Set(pairs.flatMap((p) => [p.lostListingId, p.listingId]))]
       const listings = new Map(
@@ -150,7 +159,14 @@ export function pairsRepository(db: DatabaseSync) {
       const run = db.prepare('SELECT * FROM pair_runs WHERE id = 1').get() as Row | undefined
       return PairList.parse({
         items,
-        counts: { lostPosts: count(LOST_POSTS), others: count(OTHERS), pairs: countRows(db, 'pairs') },
+        counts: {
+          lostPosts: count(LOST_POSTS),
+          others: count(OTHERS),
+          pairs: countRows(db, 'pairs'),
+          pairedLostPosts: Number(
+            (db.prepare('SELECT COUNT(DISTINCT lost_listing_id) AS n FROM pairs').get() as { n: number }).n,
+          ),
+        },
         lastRun:
           run === undefined
             ? null

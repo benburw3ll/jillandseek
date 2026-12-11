@@ -1,14 +1,28 @@
 import type { Source, Sweep } from '@jillandseek/core'
-import { useEffect, useState } from 'react'
+import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react'
 import { clearBlock, fetchSources, type SourceList } from '../api/sources.ts'
 import { fetchSweeps } from '../api/sweeps.ts'
+import { Icon } from '../components/Icon.tsx'
 import { useLoad } from '../useLoad.ts'
 import './sources-pages.css'
 
-const ACCESS_WORDS: Record<Source['access'], string> = {
+type Access = Source['access']
+/** The groups that fold: automatic sources are always shown. */
+type Folding = Exclude<Access, 'automatic'>
+
+/** The groups, in the order the page shows them (#46). */
+const GROUPS: readonly Access[] = ['automatic', 'capture', 'link']
+
+const ACCESS_WORDS: Record<Access, string> = {
   automatic: 'Read automatically',
   capture: 'Captured from your browser',
   link: 'Link only',
+}
+
+const CAPTIONS: Record<Access, string> = {
+  automatic: 'Sources read automatically',
+  capture: 'Sources captured from your browser',
+  link: 'Sources that are only linked to, by the place each covers',
 }
 
 const REASON_WORDS: Record<NonNullable<Source['blockedReason']>, string> = {
@@ -34,12 +48,26 @@ function statusText(s: Source): string {
   return 'Active'
 }
 
+/** Lower case with the accents dropped, so the filter finds a place however it is typed. */
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+/** One source, with the words the filter looks in made plain once. */
+type Entry = { source: Source; named: string; noted: string }
+
+const entryOf = (source: Source): Entry => ({
+  source,
+  named: plain(`${source.name} ${source.region}`),
+  noted: plain(source.notes ?? ''),
+})
+
+const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
+const byRegion = (a: Entry, b: Entry) =>
+  collator.compare(a.source.region, b.source.region) || collator.compare(a.source.name, b.source.name)
+
 /** Every source in the registry, with coverage at the top. */
 export function Sources() {
   const load = useLoad<SourceList>((signal) => fetchSources(signal))
   const [lastSweep, setLastSweep] = useState<Sweep | null>(null)
-  /** Sources the owner cleared on this visit. */
-  const [cleared, setCleared] = useState<Set<string>>(new Set())
   useEffect(() => {
     const controller = new AbortController()
     fetchSweeps(controller.signal).then(
@@ -67,62 +95,260 @@ export function Sources() {
       )}
       {load.state === 'ready' && load.data.items.length > 0 && (
         <>
+          {/* Counted from the whole list: the filter below never changes them. */}
           <Coverage sources={load.data.items} />
           <p className="note sweep-note">
             {lastSweep === null
               ? 'No sweep has run yet.'
               : `Last sweep ${when(lastSweep.startedAt)}: ${lastSweep.counts.sourcesRead} of ${lastSweep.counts.sourcesDue} due sources read, ${lastSweep.counts.listingsNew} new listings, ${lastSweep.errors.length} errors.`}
           </p>
-          <div className="table-wrap">
-            <table className="sources-table">
-              <caption className="visually-hidden">Sources in the registry</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Source</th>
-                  <th scope="col">Covers</th>
-                  <th scope="col">Access</th>
-                  <th scope="col">Last read</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Listings</th>
-                </tr>
-              </thead>
-              <tbody>
-                {load.data.items.map((s) => {
-                  const now = cleared.has(s.id) ? { ...s, status: 'active' as const } : s
-                  return (
-                    <tr key={s.id} className={`source source--${s.access}`}>
-                      <th scope="row">
-                        <a href={s.url} rel="noreferrer noopener" target="_blank" referrerPolicy="no-referrer">
-                          {s.name}
-                          <span className="visually-hidden"> (opens in a new tab)</span>
-                        </a>
-                      </th>
-                      {/* `data-label` names the column where a narrow screen stacks the row. */}
-                      <td data-label="Covers">{s.region}</td>
-                      <td data-label="Access" className="source__access">
-                        {ACCESS_WORDS[s.access]}
-                      </td>
-                      <td data-label="Last read" className="source__when">
-                        {s.lastReadAt === null ? 'Never' : when(s.lastReadAt)}
-                      </td>
-                      <td data-label="Status">
-                        <span className={STATUS_TAGS[now.status]}>{statusText(now)}</span>
-                        {s.status === 'blocked' && !cleared.has(s.id) && (
-                          <ClearBlock source={s} onCleared={() => setCleared(new Set([...cleared, s.id]))} />
-                        )}
-                      </td>
-                      <td data-label="Listings" className="source__count">
-                        {load.data.listingCounts[s.id] ?? 0}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <Registry list={load.data} />
         </>
       )}
     </>
+  )
+}
+
+/**
+ * The registry in three groups by access (#46): the automatic sources always shown, the capture
+ * and link groups folded until the owner opens them or the filter finds something in them. A
+ * blocked source is shown even in a folded group. A folded group draws no other row, and the
+ * filter runs here, without asking the server.
+ */
+function Registry({ list }: { list: SourceList }) {
+  const [query, setQuery] = useState('')
+  /** The folds the owner opened or closed since the filter last changed. */
+  const [folds, setFolds] = useState<Partial<Record<Folding, boolean>>>({})
+  /** Sources the owner cleared on this visit. */
+  const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set())
+  const id = useId()
+
+  const groups = useMemo(
+    () =>
+      GROUPS.map((access) => {
+        const entries = list.items.filter((s) => s.access === access).map(entryOf)
+        if (access === 'link') entries.sort(byRegion)
+        return { access, entries }
+      }),
+    [list.items],
+  )
+
+  // Every word typed must be found in the source's name, the place it covers or its notes.
+  const words = plain(query).split(/\s+/).filter(Boolean)
+  const filtering = words.length > 0
+  const shown = groups.map((g) => ({
+    ...g,
+    matches: filtering
+      ? g.entries.filter((e) => words.every((w) => e.named.includes(w) || e.noted.includes(w)))
+      : g.entries,
+  }))
+  const found = shown.reduce((n, g) => n + g.matches.length, 0)
+
+  const isOpen = (access: Access, matches: Entry[]) =>
+    access === 'automatic' || (folds[access] ?? (filtering && matches.length > 0))
+
+  const filter = (value: string) => {
+    setQuery(value)
+    setFolds({})
+  }
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape' && query !== '') {
+      e.preventDefault()
+      filter('')
+    }
+  }
+
+  return (
+    <>
+      <div className="field source-filter">
+        <label htmlFor={`${id}-filter`}>Find a source</label>
+        <input
+          id={`${id}-filter`}
+          value={query}
+          onChange={(e) => filter(e.currentTarget.value)}
+          onKeyDown={onKeyDown}
+          aria-describedby={`${id}-filter-hint`}
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <p className="field__hint" id={`${id}-filter-hint`}>
+          A town, a county, or part of a name or a note.
+        </p>
+      </div>
+      <p className="status" role="status">
+        {!filtering
+          ? ''
+          : found === 0
+            ? `No source matches “${query.trim()}”.`
+            : `${found} of ${list.items.length} ${found === 1 ? 'source matches' : 'sources match'}.`}
+      </p>
+      {shown.map(({ access, entries, matches }) => {
+        if (entries.length === 0 || (filtering && matches.length === 0)) return null
+        const open = isOpen(access, matches)
+        const rows = open ? matches : matches.filter((e) => e.source.status === 'blocked')
+        const linkOnly = access === 'link'
+        return (
+          <section key={access} className={`source-group source-group--${access}`}>
+            <h2 className="source-group__title">
+              <GroupBar
+                access={access}
+                count={filtering ? `${matches.length} of ${entries.length}` : String(entries.length)}
+                open={open}
+                controls={`${id}-${access}`}
+                onToggle={() => setFolds({ ...folds, [access]: !open })}
+              />
+            </h2>
+            <div id={`${id}-${access}`}>
+              {rows.length > 0 && (
+                <div className="table-wrap">
+                  <table className={linkOnly ? 'sources-table sources-table--link' : 'sources-table'}>
+                    <caption className="visually-hidden">{CAPTIONS[access]}</caption>
+                    <thead>
+                      {linkOnly ? (
+                        <tr>
+                          <th scope="col">Covers</th>
+                          <th scope="col">Source</th>
+                          <th scope="col">Status</th>
+                        </tr>
+                      ) : (
+                        <tr>
+                          <th scope="col">Source</th>
+                          <th scope="col">Covers</th>
+                          <th scope="col">Last read</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">Listings</th>
+                        </tr>
+                      )}
+                    </thead>
+                    <tbody>
+                      {rows.map((e, i) => (
+                        <SourceRow
+                          key={e.source.id}
+                          source={e.source}
+                          linkOnly={linkOnly}
+                          // A run of one place's sources names the place brightly once, then dimly.
+                          repeat={linkOnly && i > 0 && rows[i - 1]?.source.region === e.source.region}
+                          // Found by its notes alone: they are shown, so the owner sees why it is here.
+                          why={filtering && !words.every((w) => e.named.includes(w))}
+                          count={list.listingCounts[e.source.id] ?? 0}
+                          cleared={cleared.has(e.source.id)}
+                          onCleared={() => setCleared(new Set([...cleared, e.source.id]))}
+                        />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </section>
+        )
+      })}
+    </>
+  )
+}
+
+/** A group's heading: its words and its count. The capture and link groups' is the fold's button. */
+function GroupBar({
+  access,
+  count,
+  open,
+  controls,
+  onToggle,
+}: {
+  access: Access
+  count: string
+  open: boolean
+  controls: string
+  onToggle: () => void
+}) {
+  const inside = (
+    <>
+      <span className="source-group__words">{ACCESS_WORDS[access]}</span>
+      <span className="source-group__count">
+        {count}
+        <span className="visually-hidden"> sources</span>
+      </span>
+    </>
+  )
+  if (access === 'automatic') {
+    return (
+      <span className="source-group__bar">
+        <span className="source-group__light" aria-hidden="true" />
+        {inside}
+      </span>
+    )
+  }
+  return (
+    <button
+      type="button"
+      className="source-group__bar source-group__fold"
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+    >
+      <Icon name="chevronRight" size={18} />
+      {inside}
+    </button>
+  )
+}
+
+function SourceRow({
+  source: s,
+  linkOnly,
+  repeat,
+  why,
+  count,
+  cleared,
+  onCleared,
+}: {
+  source: Source
+  linkOnly: boolean
+  repeat: boolean
+  why: boolean
+  count: number
+  cleared: boolean
+  onCleared: () => void
+}) {
+  const now = cleared ? { ...s, status: 'active' as const } : s
+  const name = (
+    <th scope="row">
+      <a href={s.url} rel="noreferrer noopener" target="_blank" referrerPolicy="no-referrer">
+        {s.name}
+        <span className="visually-hidden"> (opens in a new tab)</span>
+      </a>
+      {why && s.notes !== null && <p className="source__notes">{s.notes}</p>}
+    </th>
+  )
+  // `data-label` names the column where a narrow screen stacks the row.
+  const status = (
+    <td data-label="Status">
+      <span className={STATUS_TAGS[now.status]}>{statusText(now)}</span>
+      {s.status === 'blocked' && !cleared && <ClearBlock source={s} onCleared={onCleared} />}
+    </td>
+  )
+  if (linkOnly) {
+    return (
+      <tr className="source source--link">
+        <td data-label="Covers" className={repeat ? 'source__region source__region--repeat' : 'source__region'}>
+          {s.region}
+        </td>
+        {name}
+        {status}
+      </tr>
+    )
+  }
+  return (
+    <tr className={`source source--${s.access}`}>
+      {name}
+      <td data-label="Covers">{s.region}</td>
+      <td data-label="Last read" className="source__when">
+        {s.lastReadAt === null ? 'Never' : when(s.lastReadAt)}
+      </td>
+      {status}
+      <td data-label="Listings" className="source__count">
+        {count}
+      </td>
+    </tr>
   )
 }
 

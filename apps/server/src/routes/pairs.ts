@@ -10,7 +10,10 @@ import type { RouteDeps } from './deps.ts'
 export function pairsRoutes(deps: RouteDeps & { log: Log }) {
   return (
     new Hono()
-      /** GET /api/pairs: the pairs best first with both their listings, what is held, and the last run. */
+      /**
+       * GET /api/pairs: every pair of the lost posts with the best pairs, grouped by lost post,
+       * with both their listings; what is held; and the last run.
+       */
       .get('/pairs', (c) => c.json(deps.repo.listPairs() satisfies PairList))
       /**
        * POST /api/pairs: pairs every lost post now, from the page's button, then answers like the

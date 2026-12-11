@@ -80,7 +80,16 @@ export type Noise = {
 }
 
 export type TrueListing = { dogId: number; listingId: number; noise: Noise }
-export type Distractor = { listingId: number; hard: 'far-away' | 'before-last-seen' | null; forDogId: number | null }
+/**
+ * A listing that is not a true one. `far-away` and `before-last-seen` are the two hard ones made
+ * for each dog; `shelter` is a stray on the shelter list of the dog's own town, taken in the same
+ * week and given without a colour.
+ */
+export type Distractor = {
+  listingId: number
+  hard: 'far-away' | 'before-last-seen' | 'shelter' | null
+  forDogId: number | null
+}
 
 export type EvalSet = {
   seed: number
@@ -98,6 +107,13 @@ export type EvalOptions = {
   now: string
   /** Plain distractors per dog, besides the two hard ones. */
   distractorsPerDog?: number
+  /**
+   * Strays per dog on the shelter list of its own town (#77), taken in within 10 days after it
+   * went missing and given as a shelter's list gives them: breed, size, sex and age, and no
+   * colour. They draw from a stream of their own, so 0 (the default) leaves the set as #18
+   * made it, number for number.
+   */
+  shelterPerDog?: number
 }
 
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -124,6 +140,9 @@ export function generateSet(options: EvalOptions): EvalSet {
   const breedNames = Object.keys(BREEDS)
   const coatNames = Object.keys(COATS)
   const perDog = options.distractorsPerDog ?? 8
+  const shelterPerDog = options.shelterPerDog ?? 0
+  // The shelter lists draw from a stream of their own, so the rest of the set keeps its numbers.
+  const sr = rng((options.seed ^ 0x5e17e2) >>> 0)
 
   type Draft = Omit<Listing, 'id'> & { tag: { kind: 'true'; dogIndex: number; noise: Noise } | Distractor }
   const drafts: Draft[] = []
@@ -136,10 +155,11 @@ export function generateSet(options: EvalOptions): EvalSet {
     traits: Traits,
     text: string,
     tag: Draft['tag'],
+    from: Rng = r,
   ): Draft => {
     const n = drafts.length + 1
     const postedAt = iso(Math.min(atMs, nowMs))
-    const seenAt = iso(Math.min(atMs + r.int(0, 12) * 60 * 60 * 1000, nowMs))
+    const seenAt = iso(Math.min(atMs + from.int(0, 12) * 60 * 60 * 1000, nowMs))
     return {
       sourceId: 'eval-synthetic',
       sourceKey: `eval-${options.seed}-${n}`,
@@ -252,6 +272,23 @@ export function generateSet(options: EvalOptions): EvalSet {
         forDogId: id,
       }),
     )
+
+    // The shelter list of the dog's own town (#77): strays taken in the same week, most of
+    // another breed, each with a size, a sex and mostly an age, and no colour. On town, week,
+    // size and sex alone they look like the dog.
+    for (let k = 0; k < shelterPerDog; k++) {
+      const stray: Traits = {
+        breeds: [breedWordFor(sr, sr.pick(breedNames))],
+        colors: [],
+        size: sr.pick(SIZES),
+        sex: sr.pick(SEXES),
+        age: sr.chance(0.8) ? sr.pick(AGES) : 'unknown',
+      }
+      const at = seenMs + sr.next() * 10 * DAY_MS
+      drafts.push(
+        listing(town, at, 'shelter-stray', stray, 'Taken in.', { listingId: 0, hard: 'shelter', forDogId: id }, sr),
+      )
+    }
   }
 
   // Plain distractors: any breed, any coat, anywhere, at any time in the last 90 days.
