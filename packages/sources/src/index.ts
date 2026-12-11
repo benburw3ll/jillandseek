@@ -5,13 +5,15 @@ import { maccStrays } from './collectors/macc-strays.ts'
 
 export const packageName = '@jillandseek/sources'
 
-export { type Collector, MIN_INTERVAL_MINUTES } from './collector.ts'
+export { type Collector, type ListingDetail, MAX_DETAIL_PAGES, MIN_INTERVAL_MINUTES } from './collector.ts'
 export { MACC_FOUND_URL, MACC_LOST_URL, maccFound, maccLost } from './collectors/macc-reports.ts'
 export { isFullMaccRead, MACC_STRAYS_URL, maccStrays, parseMaccStrays } from './collectors/macc-strays.ts'
 export {
   fetchPetConnectPages,
   isFullPetConnectRead,
+  PET_CONNECT_DETAIL_HOLDS,
   type PetConnectList,
+  parsePetConnectColors,
   parsePetConnectList,
   petConnectCollector,
   petConnectListUrl,

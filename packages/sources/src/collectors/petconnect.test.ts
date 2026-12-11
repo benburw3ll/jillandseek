@@ -6,7 +6,14 @@ import type { FetchedPage, Fetcher } from '../fetcher/fetcher.ts'
 import { checkRegistry, collectorIds, registryEntries } from '../index.ts'
 import { MACC_FOUND_URL, MACC_LOST_URL, maccFound, maccLost } from './macc-reports.ts'
 import { MACC_STRAYS_URL, maccStrays } from './macc-strays.ts'
-import { fetchPetConnectPages, isFullPetConnectRead, petConnectListUrl, saysEmptyPetConnectList } from './petconnect.ts'
+import {
+  fetchPetConnectPages,
+  isFullPetConnectRead,
+  PET_CONNECT_DETAIL_HOLDS,
+  parsePetConnectColors,
+  petConnectListUrl,
+  saysEmptyPetConnectList,
+} from './petconnect.ts'
 
 // Every page here is made up, in the list pages' markup shape: invented animals, ids and places.
 
@@ -90,6 +97,55 @@ describe('a 24PetConnect list', () => {
     expect(saysEmptyPetConnectList([page(MACC_LOST_URL, fixture('macc-lost'))])).toBe(false)
     const cardsUnderZero = listPage(1, 2, 2).replace('1 - 2 of 2', '0 - 0 of 0')
     expect(saysEmptyPetConnectList([page(MACC_LOST_URL, cardsUnderZero)])).toBe(false)
+  })
+})
+
+describe("a stray's own page", () => {
+  const detail = fixture('macc-stray-detail')
+  const DESCRIPTION = 'My name is Zorbulon.<br>I am a spayed female, white and brindle Quux Hound mix.'
+  const saying = (description: string) => detail.replace(DESCRIPTION, description)
+
+  it('gives the colour words between the sex and the breed the card gave, as posted and lower-cased', () => {
+    expect(parsePetConnectColors(detail, ['quux hound', 'mix'])).toEqual(['white', 'brindle'])
+    expect(parsePetConnectColors(saying('I am a neutered male, Black/Tan, White Quux Hound.'), ['quux hound'])).toEqual(
+      ['black', 'tan', 'white'],
+    )
+    // The page is content with a form's captcha beside it: the fetcher is told what to look for.
+    expect(detail.search(PET_CONNECT_DETAIL_HOLDS)).toBeGreaterThan(-1)
+  })
+
+  it.each([
+    [
+      'there is no comma after the sex',
+      saying('My name is Blorp.<br>I am a male white Quux Hound mix.'),
+      ['quux hound'],
+    ],
+    ['the card’s breed is not in the sentence', detail, ['zorbulon terrier']],
+    ['the card gave no breed', detail, []],
+    ['the sentence names no colour', saying('I am a male, Quux Hound mix.'), ['quux hound']],
+    ['the page has no description', detail.replace(/text_Description/g, 'text_Other'), ['quux hound']],
+  ])('gives no colour when %s', (_name, body, breeds) => {
+    expect(parsePetConnectColors(body, breeds)).toEqual([])
+  })
+
+  it('is read only for a stray list, at its own address, with what its content looks like', async () => {
+    expect(maccFound.readDetail).toBeUndefined()
+    expect(maccLost.readDetail).toBeUndefined()
+    const url = 'https://24petconnect.com/MACCStrayPets/Details/ZZPL/Z900001'
+    const asked: { url: string; holds: RegExp | undefined }[] = []
+    const fetcher: Fetcher = {
+      get: async (u, options) => {
+        asked.push({ url: u, holds: options?.holds })
+        return page(u, detail)
+      },
+    }
+    const [listing] = maccStrays.parse(page(MACC_STRAYS_URL, fixture('macc-strays')), READ_AT)
+    const candidate = ListingCandidate.parse(listing)
+    expect(await maccStrays.readDetail?.(fetcher, candidate)).toEqual({ colors: ['white', 'brindle'] })
+    expect(asked).toEqual([{ url, holds: PET_CONNECT_DETAIL_HOLDS }])
+    // A listing whose address is not a dog's page asks for nothing.
+    expect(await maccStrays.readDetail?.(fetcher, { ...candidate, url: MACC_STRAYS_URL })).toBeNull()
+    expect(asked).toHaveLength(1)
   })
 })
 

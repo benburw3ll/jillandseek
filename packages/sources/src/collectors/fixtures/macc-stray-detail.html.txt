@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- A made-up page in the markup shape of a 24PetConnect stray's own page. Every animal, id, place,
+     address and number here is invented. It is not a copy of any live page. Like the real page, it
+     loads a captcha script for its own contact form. -->
+<html lang="en">
+<head>
+  <meta name="title" content="Example Portal: Animal Details">
+  <title>Example Portal</title>
+  <script src="https://captcha.example.com/recaptcha/api.js?hl=en"></script>
+</head>
+<body>
+  <div class="container main-body">
+    <div class="animalDetailsInfoBoxes">
+      <div class="animalDetailsBoxOuter">
+        <span class="detailsHeaders fontTitleSmall headerAnimalInfo">Animal Information</span>
+        <div class="animalDetailsBox">
+          <h2 class="animalIdHeader details" style="margin-top: 0;">Z900001</h2>
+          <div class="line_LocatedAt details"><span class="column_LocatedAt details">Located At</span><span class="ellipsis_LocatedAt details">:</span> <span class="text_LocatedAt details">Example Animal Care &amp; Control</span><br></div>
+          <div class="line_Description details"><span class="column_Description details">Description</span><span class="ellipsis_Description details">:</span> <span class="text_Description details">My name is Zorbulon.<br>I am a spayed female, white and brindle Quux Hound mix.</span><br></div>
+          <div class="line_Age details"><span class="column_Age details">Age</span><span class="ellipsis_Age details">:</span> <span class="text_Age details">The shelter staff think I am about 2 years old.</span></div>
+          <div class="line_MoreInfo details"><span class="column_MoreInfo details">More Info</span><span class="ellipsis_MoreInfo details">:</span> <span class="text_MoreInfo details">I have been at the shelter since Jan 08, 2026.</span></div>
+          <div class="line_DataUpdated details"><span class="column_DataUpdated details">Data Updated</span><span class="ellipsis_DataUpdated details">:</span> <span class="text_DataUpdated details">This information was refreshed 12 minutes ago.</span></div>
+        </div>
+      </div>
+      <div class="shelterDetailsBoxOuter">
+        <div class="line_Location details"><span class="text_Location details">Example Animal Care &amp; Control</span></div>
+        <div class="line_Website details"><span class="text_Website details">https://shelter.example.com/</span></div>
+        <div class="line_PhoneNumber details"><span class="text_PhoneNumber details">555-0100</span></div>
+        <div class="line_Address details"><span class="text_Address details">1 Example Way, Quuxville</span></div>
+      </div>
+    </div>
+    <form class="contactForm">
+      <div class="g-recaptcha" data-sitekey="made-up"></div>
+    </form>
+  </div>
+</body>
+</html>

@@ -9,11 +9,10 @@ import {
   petConnectListUrl,
 } from './petconnect.ts'
 
-// Minneapolis Animal Care and Control's stray dogs, as listed on 24PetConnect (#14). It reads the
-// list's pages only, every one of them (the list shows 30 dogs to a page). Colour is not on the
-// list; reading a detail page per dog every 30 minutes would multiply the requests, so colour
-// stays unknown until a later change reads new dogs only (#33). Robots and terms are recorded in
-// the registry entry `macc-strays`.
+// Minneapolis Animal Care and Control's stray dogs, as listed on 24PetConnect (#14). It reads
+// every page of the list (30 dogs to a page). Colour is not on the list, so each dog's own page is
+// read once, ever, for its colour words (#33): never again on a later read, and at most 20 in one
+// read. Robots and terms are recorded in the registry entry `macc-strays`.
 
 const LIST: PetConnectList = {
   id: 'macc-strays',
