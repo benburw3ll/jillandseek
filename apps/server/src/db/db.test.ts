@@ -144,6 +144,35 @@ describe('listings', () => {
     expect(repo.getListing(first.id)?.traits.colors).toEqual(['plum'])
   })
 
+  it("keeps the colours a listing's own page gave when a later read brings none, and only for such a listing", () => {
+    const { repo } = open()
+    repo.syncSources([source])
+    const blank = { breeds: ['zorbulon hound'], colors: [] }
+    repo.recordRead(source.id, [candidate('Z-1', { traits: blank }), candidate('Z-2')], false, at(1))
+    expect(repo.detailReadKeys(source.id)).toEqual(new Set())
+    // Z-1's own page was read in this read, and gave a colour.
+    repo.recordRead(
+      source.id,
+      [candidate('Z-1', { traits: { breeds: ['zorbulon hound'], colors: ['plum'] } })],
+      false,
+      at(2),
+      {
+        detailsRead: ['Z-1'],
+      },
+    )
+    expect(repo.detailReadKeys(source.id)).toEqual(new Set(['Z-1']))
+    const later = repo.recordRead(
+      source.id,
+      [candidate('Z-1', { traits: blank }), candidate('Z-2', { traits: blank })],
+      false,
+      at(3),
+    )
+    expect(later).toMatchObject({ seen: 2, updated: 1 })
+    const colours = Object.fromEntries(repo.listListings().items.map((l) => [l.sourceKey, l.traits.colors]))
+    // Z-2's colour came from its card: a card that drops it drops it here too.
+    expect(colours).toEqual({ 'Z-1': ['plum'], 'Z-2': [] })
+  })
+
   it('marks listings a full read missed as gone, and brings one back when it is seen again', () => {
     const { repo } = open()
     repo.syncSources([source])

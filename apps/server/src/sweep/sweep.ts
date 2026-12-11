@@ -1,7 +1,9 @@
-import { emptySweepCounts, ListingCandidate, type ListingCandidateInput, type SweepError } from '@jillandseek/core'
+import { emptySweepCounts, ListingCandidate, type SweepError } from '@jillandseek/core'
 import {
   type Collector,
+  type Fetcher,
   FetchFailed,
+  MAX_DETAIL_PAGES,
   MIN_INTERVAL_MINUTES,
   type SharedFetcher,
   SourceBlocked,
@@ -12,6 +14,9 @@ import type { Repository } from '../db/repository.ts'
 // due. It records each read's start before it fetches, so a crash still counts the read; it
 // stores what a read found in one transaction; and it writes a sweeps row with counts and error
 // codes. Logs hold source ids, counts and timings only.
+
+/** After this many failed detail pages in one read, the rest wait for the next read. */
+const MAX_DETAIL_FAILURES = 3
 
 export type SweepDeps = {
   repo: Repository
@@ -58,22 +63,29 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
       deps.repo.markRead(sourceId, deps.now().toISOString())
       const t0 = Date.now()
       try {
-        const pages = await collector.fetchPages(deps.fetcher.forSource(source.url))
+        const fetcher = deps.fetcher.forSource(source.url)
+        const pages = await collector.fetchPages(fetcher)
         const readAt = deps.now().toISOString()
-        const candidates: ListingCandidateInput[] = []
+        const listed: ListingCandidate[] = []
         let invalid = 0
         for (const page of pages) {
           for (const raw of collector.parse(page, readAt)) {
             const parsed = ListingCandidate.safeParse({ ...raw, sourceId })
-            if (parsed.success) candidates.push(parsed.data)
+            if (parsed.success) listed.push(parsed.data)
             else invalid++
           }
         }
         // A read with listings that failed the schema isn't trusted as full: nothing is marked gone.
+        // Only the list pages say so: a detail page never makes a read "not full".
         const full = invalid === 0 && (collector.isFullRead?.(pages) ?? true)
         // A list that says it holds nothing is believed; a read that merely found nothing is not.
-        const empty = full && candidates.length === 0 && (collector.saysEmpty?.(pages) ?? false)
-        const r = deps.repo.recordRead(sourceId, candidates, full, deps.now().toISOString(), empty)
+        const empty = full && listed.length === 0 && (collector.saysEmpty?.(pages) ?? false)
+        const details = await readDetails(collector, fetcher, listed, () => deps.repo.detailReadKeys(sourceId))
+        const candidates = listed.map((c) => withDetail(c, details.colors.get(c.sourceKey)))
+        const r = deps.repo.recordRead(sourceId, candidates, full, deps.now().toISOString(), {
+          saysEmpty: empty,
+          detailsRead: details.read,
+        })
         counts.sourcesRead++
         counts.listingsSeen += r.seen
         counts.listingsNew += r.new
@@ -81,7 +93,7 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
         counts.listingsGone += r.gone
         if (invalid > 0) errors.push({ sourceId, code: 'invalid-listing' })
         deps.log(
-          `sweep: source=${sourceId} seen=${r.seen} new=${r.new} updated=${r.updated} gone=${r.gone} invalid=${invalid} full=${full} ms=${Date.now() - t0}`,
+          `sweep: source=${sourceId} seen=${r.seen} new=${r.new} updated=${r.updated} gone=${r.gone} invalid=${invalid} full=${full} details=${details.read.length} detailsFailed=${details.failed} ms=${Date.now() - t0}`,
         )
       } catch (error) {
         const code = errorCode(error)
@@ -129,6 +141,55 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
     }
   }
   return id
+}
+
+type DetailsRead = { read: string[]; failed: number; colors: Map<string, string[]> }
+
+/**
+ * Reads the listings' own pages, for a collector whose list cards leave something out (#33), after
+ * its list pages and through the same fetcher, which spaces them as it spaces every request. Each
+ * listing's page is read once, ever: one whose page was read before (`readBefore`), or whose card
+ * already gave a colour, is not asked for. At most MAX_DETAIL_PAGES are asked for in one read and
+ * the rest wait for the next. A page that failed is asked for again on a later read, and after
+ * MAX_DETAIL_FAILURES the rest wait too. A block throws: the read stops, stores nothing, and the
+ * source is blocked, as for a list page.
+ */
+async function readDetails(
+  collector: Collector,
+  fetcher: Fetcher,
+  listed: readonly ListingCandidate[],
+  readBefore: () => ReadonlySet<string>,
+): Promise<DetailsRead> {
+  const result: DetailsRead = { read: [], failed: 0, colors: new Map() }
+  if (collector.readDetail === undefined) return result
+  const done = readBefore()
+  const todo = new Map<string, ListingCandidate>()
+  for (const l of listed) {
+    if (!done.has(l.sourceKey) && l.traits.colors.length === 0 && !todo.has(l.sourceKey)) todo.set(l.sourceKey, l)
+  }
+  let asked = 0
+  for (const [key, listing] of todo) {
+    if (asked >= MAX_DETAIL_PAGES || result.failed >= MAX_DETAIL_FAILURES) break
+    try {
+      const detail = await collector.readDetail(fetcher, listing)
+      if (detail === null) continue
+      asked++
+      result.read.push(key)
+      if (detail.colors.length > 0) result.colors.set(key, detail.colors)
+    } catch (error) {
+      if (!(error instanceof FetchFailed)) throw error
+      asked++
+      result.failed++
+    }
+  }
+  return result
+}
+
+/** A listing with the colour words its own page gave, or as it was when they don't pass the schema. */
+function withDetail(listing: ListingCandidate, colors: string[] | undefined): ListingCandidate {
+  if (colors === undefined) return listing
+  const parsed = ListingCandidate.safeParse({ ...listing, traits: { ...listing.traits, colors } })
+  return parsed.success ? parsed.data : listing
 }
 
 /** A source's host, or null for an address that can't be read as one. */

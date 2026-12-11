@@ -8,6 +8,7 @@ import {
   ListingQuery,
   type ListingQueryInput,
   type Page,
+  Traits,
 } from '@jillandseek/core'
 import { json, type Row, transaction } from './rows.ts'
 
@@ -88,15 +89,23 @@ export function listingsRepository(db: DatabaseSync) {
   const self = {
     /**
      * Inserts a listing, or, for one already stored, moves its `last_seen_at` to `now`, clears
-     * `gone_at` and writes any field that changed.
+     * `gone_at` and writes any field that changed. One exception: a listing whose own page was
+     * read (`detail_read_at`) got its colours there, and its list card has none, so a candidate
+     * with no colours keeps the stored ones. A source whose cards give the colour is not touched:
+     * its listings' pages are never read, so a colour its card drops is dropped here too.
      */
     upsertListing(input: ListingCandidateInput, now: string): UpsertResult {
       const c = ListingCandidate.parse(input)
       Instant.parse(now)
-      const columns = candidateColumns(c)
       const existing = db
         .prepare('SELECT * FROM listings WHERE source_id = ? AND source_key = ?')
         .get(c.sourceId, c.sourceKey) as Row | undefined
+      const keepColors = existing !== undefined && existing.detail_read_at !== null && c.traits.colors.length === 0
+      const stored = keepColors ? Traits.safeParse(json(existing.traits)) : null
+      // Spreading keeps the traits' key order, so a read that changes nothing else stays "seen".
+      const columns = candidateColumns(
+        stored?.success ? { ...c, traits: { ...c.traits, colors: stored.data.colors } } : c,
+      )
       if (existing === undefined) {
         const names = Object.keys(columns)
         const result = db
@@ -157,15 +166,17 @@ export function listingsRepository(db: DatabaseSync) {
      * Stores one read of a source in one transaction: every listing upserted and, after a full
      * read, the ones it didn't see marked gone. If any write fails, none of them is kept.
      * `saysEmpty` is for a full read with no listing whose pages say the list holds nothing:
-     * only then are the source's listings all marked gone.
+     * only then are the source's listings all marked gone. `detailsRead` are the keys of the
+     * listings whose own page this read read: none of them is asked for again.
      */
     recordRead(
       sourceId: string,
       candidates: ListingCandidateInput[],
       fullRead: boolean,
       now: string,
-      saysEmpty = false,
+      options: { saysEmpty?: boolean; detailsRead?: readonly string[] } = {},
     ): ReadResult {
+      const detailsRead = options.detailsRead ?? []
       return transaction(db, () => {
         const result: ReadResult = { seen: 0, new: 0, updated: 0, gone: 0 }
         const keys: string[] = []
@@ -177,10 +188,25 @@ export function listingsRepository(db: DatabaseSync) {
           if (r.change === 'new') result.new++
           if (r.change === 'updated') result.updated++
         }
-        if (fullRead && keys.length === 0 && saysEmpty) result.gone = self.markAllGone(sourceId, now)
+        if (detailsRead.length > 0) {
+          db.prepare(
+            `UPDATE listings SET detail_read_at = :now
+             WHERE source_id = :source_id AND detail_read_at IS NULL
+               AND source_key IN (SELECT value FROM json_each(:keys))`,
+          ).run({ now, source_id: sourceId, keys: JSON.stringify(detailsRead) })
+        }
+        if (fullRead && keys.length === 0 && options.saysEmpty) result.gone = self.markAllGone(sourceId, now)
         else if (fullRead) result.gone = self.markGone(sourceId, keys, now)
         return result
       })
+    },
+
+    /** The keys of a source's listings whose own page was read: none of them is asked for again. */
+    detailReadKeys(sourceId: string): Set<string> {
+      const rows = db
+        .prepare('SELECT source_key FROM listings WHERE source_id = ? AND detail_read_at IS NOT NULL')
+        .all(sourceId) as { source_key: string }[]
+      return new Set(rows.map((r) => r.source_key))
     },
 
     /**
