@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@jillandseek/core": "workspace:*",
-    "node-html-parser": "9.0.7",
+    "node-html-parser": "9.0.10",
     "zod": "4.6.7"
   }
 }
