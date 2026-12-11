@@ -12,6 +12,10 @@ const REFUSED = 'Its robots file answered a plain request with 403, so the site 
 const CHALLENGE = 'Its robots file answered with a bot check (403), so the site is not read.'
 const NO_LIST = 'Terms were not read, and no page listing impounded dogs was found, so it stays a link.'
 
+// What 24petconnect.com said on 2026-12-11, the same as on 2026-11-26. One host carries three lists.
+const PETCONNECT =
+  '24petconnect.com serves no robots file (404). Its terms of use (the PDF linked from every page, last revised April 2017) allow downloading material for personal, non-commercial use, ask for written consent before any public or commercial reuse, and forbid use that could damage or impair the site; they say nothing against automated reading. They name an acceptable use policy, and the site links none. The list pages answered plain requests with no bot check.'
+
 function county(id: string, name: string, url: string, robots: string): SourceEntryInput {
   return {
     id,
@@ -50,11 +54,10 @@ export const registryEntries: SourceEntryInput[] = [
     listingKinds: ['shelter-stray'],
     access: 'automatic',
     collector: 'macc-strays',
-    checkedOn: '2026-11-26',
-    checkNote:
-      '24petconnect.com serves no robots file (404). Its terms of use (the PDF linked from the page, revised April 2017) allow downloading material for personal, non-commercial use and forbid use that could damage or impair the site; they say nothing against automated reading. The list page answered a plain request with no bot check and is titled "Stray Pets at MACC". Read at most once every 30 minutes, the list page only.',
+    checkedOn: '2026-12-11',
+    checkNote: `${PETCONNECT} The list is titled "Stray Pets at MACC" and shows 30 animals a page. Every page of it is read in one read, at most once every 30 minutes, and no animal's own page.`,
     notes:
-      "The stray list on 24PetConnect. On 2026-11-26 the page showed one tab, the strays, and no list of residents' found dogs.",
+      'The stray list on 24PetConnect. First checked on 2026-11-26, when only its first page was read; a list longer than 30 dogs was then never read whole.',
   },
   {
     id: 'macc-found-by-residents',
@@ -62,11 +65,25 @@ export const registryEntries: SourceEntryInput[] = [
     url: 'https://24petconnect.com/MACCFoundPets?at=DOG',
     region: 'Minneapolis',
     listingKinds: ['found'],
-    access: 'link',
-    checkedOn: '2026-12-07',
-    checkNote:
-      'The same host as the stray list, whose robots file (none, 404) and terms were checked on 2026-11-26. On 2026-12-07 the list page answered a plain request with no bot check. It is not read yet: its cards carry other fields than the stray list (a colour and the days since the dog was found, no weight, age or intake date), so it needs its own parser first (#31).',
-    notes: "Dogs found by residents and held at the finders' homes. The city's find-a-lost-pet page links it.",
+    access: 'automatic',
+    collector: 'macc-found-by-residents',
+    checkedOn: '2026-12-11',
+    checkNote: `${PETCONNECT} The list is titled "Pets Reported Found by the Public". Its cards carry a colour and the days since the dog was found, and no weight, age or intake date. Read whole, at most once every 30 minutes, and no report's own page.`,
+    notes:
+      "Dogs found by residents and held at the finders' homes. The city's find-a-lost-pet page links it. A report gives a street corner and seldom a town, so its place is the county's, not a point.",
+  },
+  {
+    id: 'macc-lost-reports',
+    name: 'Minneapolis Animal Care and Control: dogs reported lost',
+    url: 'https://24petconnect.com/MACCLostPets?at=DOG',
+    region: 'Minneapolis',
+    listingKinds: ['lost'],
+    access: 'automatic',
+    collector: 'macc-lost-reports',
+    checkedOn: '2026-12-11',
+    checkNote: `${PETCONNECT} The list of lost reports filed with the shelter. On the check day it answered with an empty list ("0 - 0 of 0"), so the shape of its cards is taken from the found list's and was not seen. Read whole, at most once every 30 minutes, and no report's own page.`,
+    notes:
+      "The first source of lost posts that may be read (ADR-0008). It is the shelter's own list only: the site-wide search for lost reports is a script's request, and is not read.",
   },
   {
     id: 'animal-humane-society',
@@ -186,6 +203,40 @@ export const registryEntries: SourceEntryInput[] = [
       "Robots allow the generic agent, except /api/, /account/, /admin/ and filtered views. Its developers page, which documents its API, answered the app's own User-Agent with 403, so the site is not read (#50). Its terms page was not reached.",
     notes:
       'The 2026-11-27 research found a documented read-only API of lost and found reports here. Where its reports come from is not named.',
+  },
+  {
+    id: 'petradar',
+    name: 'PetRadar',
+    url: 'https://www.petradar.org/',
+    region: 'national',
+    listingKinds: ['lost', 'found'],
+    access: 'link',
+    checkedOn: '2026-12-10',
+    checkNote: "The site answered the app's own User-Agent with a bot check (ADR-0002), so it is not read.",
+  },
+  {
+    id: 'petkey',
+    name: 'Petkey Lost Pet Network',
+    url: 'https://petkey.org/',
+    region: 'national',
+    listingKinds: ['lost'],
+    access: 'link',
+    checkedOn: '2026-12-10',
+    checkNote:
+      'Its terms of service (last updated 2026-10-08) license personal, non-commercial use and forbid data-mining, scraping, harvesting or copying its content, so it is not read.',
+    notes: 'A microchip registry with a public index of lost pets by state.',
+  },
+  {
+    id: 'lostfoundpets-us',
+    name: 'LostFoundPets.us',
+    url: 'https://lostfoundpets.us/',
+    region: 'national',
+    listingKinds: ['lost', 'found'],
+    access: 'link',
+    checkedOn: '2026-12-10',
+    checkNote:
+      'Robots did not refuse its home page, which answered a plain request with no bot check. Its terms were not read, so it stays a link.',
+    notes: 'A volunteer-run national database. On the check day it showed about a dozen reports for the whole country.',
   },
   {
     id: 'facebook-groups',

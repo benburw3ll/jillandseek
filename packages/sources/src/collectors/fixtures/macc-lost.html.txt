@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!-- A made-up page for the 24PetConnect list of dogs reported lost. The live list held no dog when
+     it was checked, so this follows the found list's shape with the lost fields' names. Every
+     animal, id, place and photo URL here is invented. It is not a copy of any live page. -->
+<html lang="en">
+<head>
+  <meta name="title" content="Example Portal: Lost Results">
+  <title>Example Portal</title>
+</head>
+<body>
+  <div class="container main-body">
+    <script>filterURLName = 'MACCLostPets'</script>
+    <div class="gridResultContainer">
+      <h3 style="margin-top: 20px;" id="AnimalCountHeader">Animals: 1 - 2 of 2</h3>
+      <div class="gridResultsContinerInner">
+        <div class="gridResult" tabindex="0" id="Result_9200001" onclick="Details('MACCLostPets', 'ZZLST1', '9200001')">
+          <img src="/image/300000001" alt="Image_9200001" id="AnimalImage_9200001" loading="lazy" />
+          <div class="line_AnimalID">
+            <span class="column_AnimalID  columnName_AnimalID  results">Animal ID</span><span class="ellipsis ellipsis_AnimalID results">: </span>
+            <span class="text_AnimalID results">9200001</span>
+            <br />
+          </div>
+          <div class="line_Gender">
+            <span class="column_Gender  columnName_Gender  results">Gender</span><span class="ellipsis ellipsis_Gender results">: </span>
+            <span class="text_Gender results">Neutered Male</span>
+            <br />
+          </div>
+          <div class="line_Breed">
+            <span class="column_Breed  columnName_Breed  results">Breed</span><span class="ellipsis ellipsis_Breed results">: </span>
+            <span class="text_Breed results">Quux Hound/Mix</span>
+            <br />
+          </div>
+          <div class="line_Color">
+            <span class="column_Color  columnName_Color  results">Color</span><span class="ellipsis ellipsis_Color results">: </span>
+            <span class="text_Color results">Tan</span>
+            <br />
+          </div>
+          <div class="line_DaysSinceLost">
+            <span class="column_DaysSinceLost  columnName_DaysSinceLost  results">Days Since Lost</span><span class="ellipsis ellipsis_DaysSinceLost results">: </span>
+            <span class="text_DaysSinceLost results">3</span>
+            <br />
+          </div>
+          <div class="line_LocationLost">
+            <span class="column_LocationLost  columnName_LocationLost  results">Location Lost</span><span class="ellipsis ellipsis_LocationLost results">: </span>
+            <span class="text_LocationLost results">300 Block Quux St, Minneapolis, Mn 55400</span>
+            <br />
+          </div>
+          <div class="line_ViewType">
+            <span class="column_ViewType  columnName_ViewType  results">ViewType</span><span class="ellipsis ellipsis_ViewType results">: </span>
+            <span class="text_ViewType results">lostapet</span>
+            <br />
+          </div>
+        </div>
+        <div class="gridResult" tabindex="0" id="Result_9200002" onclick="Details('MACCLostPets', 'ZZLST1', '9200002')">
+          <div class="line_AnimalID">
+            <span class="column_AnimalID  columnName_AnimalID  results">Animal ID</span><span class="ellipsis ellipsis_AnimalID results">: </span>
+            <span class="text_AnimalID results">9200002</span>
+            <br />
+          </div>
+          <div class="line_Gender">
+            <span class="column_Gender  columnName_Gender  results">Gender</span><span class="ellipsis ellipsis_Gender results">: </span>
+            <span class="text_Gender results">Female</span>
+            <br />
+          </div>
+          <div class="line_LocationLost">
+            <span class="column_LocationLost  columnName_LocationLost  results">Location Lost</span><span class="ellipsis ellipsis_LocationLost results">: </span>
+            <span class="text_LocationLost results">Blorp Park</span>
+            <br />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

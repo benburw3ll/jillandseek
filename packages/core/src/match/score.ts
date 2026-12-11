@@ -206,7 +206,10 @@ function distancePart(search: Search, listing: Listing, how: How): Part {
     const area = search.placePrecision === 'county' || listing.placePrecision === 'county' ? 'county' : 'town'
     return { points, reason: `The same ${area} as ${from}` }
   }
-  const where = km < 1 ? 'less than 1 km' : `${Math.round(km)} km`
+  // Between two points the distance is measured. A place known by its town or county is measured
+  // from its middle, so the number is only about right, and the reason says so.
+  const rough = search.placePrecision !== 'point' || listing.placePrecision !== 'point'
+  const where = km < 1 ? 'less than 1 km' : `${rough ? 'about ' : ''}${Math.round(km)} km`
   return { points, reason: `${verb(listing)} ${where} from ${from}` }
 }
 

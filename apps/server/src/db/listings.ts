@@ -142,10 +142,30 @@ export function listingsRepository(db: DatabaseSync) {
     },
 
     /**
+     * Marks every listing of a source gone at `now`, for a read whose pages say the list is
+     * empty. Returns how many were marked.
+     */
+    markAllGone(sourceId: string, now: string): number {
+      Instant.parse(now)
+      const result = db
+        .prepare('UPDATE listings SET gone_at = :now WHERE source_id = :source_id AND gone_at IS NULL')
+        .run({ now, source_id: sourceId })
+      return Number(result.changes)
+    },
+
+    /**
      * Stores one read of a source in one transaction: every listing upserted and, after a full
      * read, the ones it didn't see marked gone. If any write fails, none of them is kept.
+     * `saysEmpty` is for a full read with no listing whose pages say the list holds nothing:
+     * only then are the source's listings all marked gone.
      */
-    recordRead(sourceId: string, candidates: ListingCandidateInput[], fullRead: boolean, now: string): ReadResult {
+    recordRead(
+      sourceId: string,
+      candidates: ListingCandidateInput[],
+      fullRead: boolean,
+      now: string,
+      saysEmpty = false,
+    ): ReadResult {
       return transaction(db, () => {
         const result: ReadResult = { seen: 0, new: 0, updated: 0, gone: 0 }
         const keys: string[] = []
@@ -157,7 +177,8 @@ export function listingsRepository(db: DatabaseSync) {
           if (r.change === 'new') result.new++
           if (r.change === 'updated') result.updated++
         }
-        if (fullRead) result.gone = self.markGone(sourceId, keys, now)
+        if (fullRead && keys.length === 0 && saysEmpty) result.gone = self.markAllGone(sourceId, now)
+        else if (fullRead) result.gone = self.markGone(sourceId, keys, now)
         return result
       })
     },

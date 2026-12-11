@@ -63,7 +63,11 @@ describe('scoreListing', () => {
     const s = scoreListing(dog, listing(), NOW)
     expect(s.setAside).toBeNull()
     expect(s.band).toBe('strong')
-    expect(s.reasons).toContain('Found 3 km from where she was last seen')
+    // The dog is placed by her town, so the distance is from the town's middle: about right.
+    expect(s.reasons).toContain('Found about 3 km from where she was last seen')
+    // Between two points on the map it is measured.
+    const pointed = scoreListing({ ...dog, placePrecision: 'point' }, listing(), NOW)
+    expect(pointed.reasons).toContain('Found 3 km from where she was last seen')
     expect(s.reasons).toContain('Breed: lab mix, close to Labrador')
     expect(s.reasons).toContain('Colour: tan, close to yellow')
   })

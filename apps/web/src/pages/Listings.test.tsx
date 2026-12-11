@@ -19,7 +19,7 @@ describe('Listings', () => {
       '/api/listings': {
         items: [
           listing(2, { photoUrls: ['https://shelter.example.com/photos/Z-2.jpg'], county: 'Zorbulon' }),
-          listing(1, { kind: 'found' }),
+          listing(1, { kind: 'found', placeText: '100 Block Quux St, Quuxville Mn', county: 'Blorp' }),
         ],
         nextCursor: null,
       },
@@ -31,6 +31,8 @@ describe('Listings', () => {
       'https://shelter.example.com/animals/Z-2',
       'https://shelter.example.com/animals/Z-1',
     ])
+    // A place whose own words name the town doesn't say the town twice.
+    expect(screen.getByText('100 Block Quux St, Quuxville Mn · Blorp County')).toBeTruthy()
     expect(screen.getByText('Found', { selector: 'strong' })).toBeTruthy()
     expect(screen.getAllByText('zorbulon hound')).toHaveLength(2)
     expect(screen.getAllByText('teal')).toHaveLength(2)

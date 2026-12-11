@@ -31,7 +31,9 @@ export function ListingCard({
   children?: ReactNode
 }) {
   const photo = l.photoUrls[0]
-  const place = [l.placeText, l.town, l.county && `${l.county} County`].filter(Boolean)
+  // The post's own words come first. The town follows only when they don't already name it.
+  const town = l.town !== null && (l.placeText ?? '').toLowerCase().includes(l.town.toLowerCase()) ? null : l.town
+  const place = [l.placeText, town, l.county && `${l.county} County`].filter(Boolean)
   const traits = [known(l.traits.size), known(l.traits.sex), known(l.traits.age)].filter(Boolean)
   return (
     <li className={`listing-card${l.goneAt !== null ? ' listing-card--gone' : ''}`}>
