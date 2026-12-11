@@ -23,6 +23,7 @@ export {
   type Fetcher,
   type FetcherOptions,
   FetchFailed,
+  type GetOptions,
   isChallenge,
   REPO_URL,
   type SharedFetcher,
