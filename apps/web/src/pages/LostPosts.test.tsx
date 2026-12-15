@@ -174,6 +174,31 @@ describe('the Lost posts page', () => {
     expect(text).not.toMatch(/match found|identified|the same dog|is your dog/i)
   })
 
+  it('opens the lost post’s photo beside the other listing’s, and offers it only when both have one (#93)', async () => {
+    const lost = { ...lostPost(5), photoUrls: ['https://board.example.org/photos/L-5.jpg'] }
+    const best = pairOf(5, 2)
+    const items = [
+      { ...best, lost, listing: { ...best.listing, photoUrls: ['https://shelter.example.com/photos/Z-2.jpg'] } },
+      { ...pairOf(5, 3, { band: 'possible', score: 0.41 }), lost },
+    ]
+    fakePairsApi(list(items, 1, { compared: 40, kept: 2 }), undefined, [source, board])
+    renderAt('/lost-posts')
+    await screen.findByRole('heading', { name: 'Pairs by lost post' })
+    const [withPhoto, without] = pairCards(groups()[0] as HTMLElement) as [HTMLElement, HTMLElement]
+    expect(within(without).queryByRole('button', { name: 'Compare photos' })).toBeNull()
+    fireEvent.click(within(withPhoto).getByRole('button', { name: 'Compare photos' }))
+    const pair = within(withPhoto).getByRole('region', { name: 'The two photos side by side' })
+    expect(within(pair).getByRole('img', { name: 'The lost post' }).getAttribute('src')).toBe(
+      'https://board.example.org/photos/L-5.jpg',
+    )
+    expect(within(pair).getByRole('img', { name: 'This listing' }).getAttribute('src')).toBe(
+      'https://shelter.example.com/photos/Z-2.jpg',
+    )
+    expect(
+      within(pair).getByText('A pair is a ranking, not an identification. Go and see the dog, in person.'),
+    ).toBeTruthy()
+  })
+
   it('shows a lost post’s best three pairs and a button that shows and hides the rest', async () => {
     const items = [11, 12, 13, 14, 15].map((id) => pairOf(5, id))
     fakePairsApi(list(items, 1, { compared: 40, kept: 5 }), undefined, [source, board])

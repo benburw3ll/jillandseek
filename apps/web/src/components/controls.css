@@ -650,3 +650,141 @@
     padding: 0 var(--space-3);
   }
 }
+
+/* Two photos side by side (#93), across the whole width of a match's or a pair's card. Each side
+   has a frame of the same size, and its photo sits in it whole: never cropped, tinted or
+   filtered, since its colours are evidence. The two stay side by side down to 140 pixels each,
+   and stack below that. */
+.compare {
+  margin: 0 0 var(--space-4);
+}
+
+.photo-pair {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line-soft);
+}
+
+.photo-pair__sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-4);
+}
+
+.photo-pair__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.photo-pair__label {
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.photo-pair__count {
+  min-width: 4.5em;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+/* The frame's size comes from its width alone, so a tall photo never makes its frame taller than
+   the other: the photo is laid inside it and scaled down to fit whole. */
+.photo-pair__frame {
+  --cut: 12px;
+  --edge: var(--line-strong);
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 26rem;
+  overflow: hidden;
+  background: var(--deep);
+  clip-path: var(--clip-tl-br);
+}
+
+/* The frame's edge over the photo, as on a card. */
+.photo-pair__frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--stroke-tl), var(--stroke-br);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  pointer-events: none;
+}
+
+.photo-pair__frame img,
+.photo-pair__none {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.photo-pair__frame img {
+  object-fit: contain;
+}
+
+.photo-pair__none {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: repeating-linear-gradient(-45deg, var(--line-soft) 0 5px, transparent 5px 11px), var(--slot);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.photo-pair__steps {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.photo-pair__step {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: rgb(40 128 255 / 6%);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--cyan);
+  cursor: pointer;
+}
+
+.photo-pair__step:hover {
+  background: rgb(40 128 255 / 22%);
+  box-shadow: inset 0 0 0 1px var(--cyan);
+  color: var(--lit);
+}
+
+.photo-pair__open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.photo-pair__note {
+  margin: var(--space-4) 0 0;
+}

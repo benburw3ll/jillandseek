@@ -99,6 +99,31 @@ describe('the data home and migrations', () => {
     expect(store.db.prepare("SELECT name FROM sqlite_master WHERE name = 'zz_half'").get()).toBeUndefined()
   })
 
+  it('keeps the time of every dog saved before the day-only column (#94)', () => {
+    const home = tempHome()
+    const all = readMigrations()
+    const before = all.filter((m) => !m.name.includes('day-only'))
+    expect(before.length).toBe(all.length - 1)
+    const old = open(home, before)
+    old.db
+      .prepare(
+        `INSERT INTO dogs (label, last_seen_at, last_seen_town, place_precision, traits, created_at, updated_at)
+         VALUES ('Zorbulon', ?, 'Quuxville', 'unknown', ?, ?, ?)`,
+      )
+      .run(
+        at(3),
+        JSON.stringify({ breeds: [], colors: [], size: 'unknown', sex: 'unknown', age: 'unknown' }),
+        at(3),
+        at(3),
+      )
+    old.close()
+    stores.pop()
+    const store = open(home)
+    expect(store.schemaVersion).toBe(all.at(-1)?.version)
+    const [dog] = store.repo.listDogs()
+    expect(dog).toMatchObject({ label: 'Zorbulon', lastSeenAt: at(3), lastSeenDayOnly: false })
+  })
+
   it('keeps the matches when a migration rebuilds the listings table', () => {
     const home = tempHome()
     const first = open(home)

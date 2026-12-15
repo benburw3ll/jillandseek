@@ -14,6 +14,7 @@ const dog: Dog = {
   id: 1,
   label: 'Zorbulon',
   lastSeenAt: LAST_SEEN,
+  lastSeenDayOnly: false,
   lastSeenTown: 'Example Town',
   lastSeenPlace: null,
   lat: 0,

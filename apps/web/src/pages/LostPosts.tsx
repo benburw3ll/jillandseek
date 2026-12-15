@@ -4,6 +4,7 @@ import { Link } from 'wouter'
 import { fetchPairs, rerunPairs } from '../api/pairs.ts'
 import { fetchSources } from '../api/sources.ts'
 import { Icon } from '../components/Icon.tsx'
+import { ComparePhotos, PhotoPair } from '../components/PhotoPair.tsx'
 import { useLoad } from '../useLoad.ts'
 import { ListingCard } from './ListingCard.tsx'
 import './sources-pages.css'
@@ -17,6 +18,9 @@ import './lost-posts.css'
 
 /** The dog page's words for the two bands a kept pair can have. */
 const BAND_WORDS: Record<PairBand, string> = { strong: 'Strong', possible: 'Possible' }
+
+/** The standing note, on the page and again beside each pair of photos. */
+const NOT_AN_ID = 'A pair is a ranking, not an identification. Go and see the dog, in person.'
 
 /** How many of a lost post's pairs show before its button shows the rest. */
 const PAIRS_SHOWN = 3
@@ -99,9 +103,7 @@ export function LostPosts() {
         Each lost post shows here with its likely pairs under it, best first.
       </p>
       <p className="standing-note">
-        <span className="standing-note__text">
-          A pair is a ranking, not an identification. Go and see the dog, in person.
-        </span>
+        <span className="standing-note__text">{NOT_AN_ID}</span>
       </p>
 
       {load.state === 'loading' && <p aria-busy="true">Loading the lost posts and their pairs…</p>}
@@ -213,7 +215,7 @@ function LostPostGroup({ group: { lost, pairs }, names }: { group: LostGroup; na
         <div className="lost-group__pairs">
           <ol className="lost-group__list" aria-label="Its likely pairs, best first">
             {first.map((item) => (
-              <PairCard key={item.listing.id} item={item} sourceName={sourceName(item.listing)} />
+              <PairCard key={item.listing.id} item={item} sourceName={sourceName(item.listing)} lost={lost} />
             ))}
           </ol>
           {rest.length > 0 && (
@@ -233,7 +235,7 @@ function LostPostGroup({ group: { lost, pairs }, names }: { group: LostGroup; na
               {open && (
                 <ol id={restId} className="lost-group__list" aria-label="Its other likely pairs">
                   {rest.map((item) => (
-                    <PairCard key={item.listing.id} item={item} sourceName={sourceName(item.listing)} />
+                    <PairCard key={item.listing.id} item={item} sourceName={sourceName(item.listing)} lost={lost} />
                   ))}
                 </ol>
               )}
@@ -245,12 +247,38 @@ function LostPostGroup({ group: { lost, pairs }, names }: { group: LostGroup; na
   )
 }
 
-/** One pair under its lost post: the other listing, with the pair's band and why they are paired. */
-function PairCard({ item: { pair, listing }, sourceName }: { item: PairedListings; sourceName: string }) {
+/**
+ * One pair under its lost post: the other listing, with the pair's band and why they are paired.
+ * With a photo on both sides, the lost post's opens beside the other listing's (#93).
+ */
+function PairCard({
+  item: { pair, listing },
+  sourceName,
+  lost,
+}: {
+  item: PairedListings
+  sourceName: string
+  lost: Listing
+}) {
+  const [comparing, setComparing] = useState(false)
+  const pairId = useId()
+  const canCompare = lost.photoUrls.length > 0 && listing.photoUrls.length > 0
   return (
     <ListingCard
       listing={listing}
       sourceName={sourceName}
+      below={
+        canCompare && comparing ? (
+          <PhotoPair
+            id={pairId}
+            note={NOT_AN_ID}
+            sides={[
+              { label: 'The lost post', urls: lost.photoUrls, external: true, link: lost.url },
+              { label: 'This listing', urls: listing.photoUrls, external: true, link: listing.url },
+            ]}
+          />
+        ) : null
+      }
       band={
         <p className="match__band">
           <span className={`band band--${pair.band}`}>{BAND_WORDS[pair.band]}</span>
@@ -262,6 +290,7 @@ function PairCard({ item: { pair, listing }, sourceName }: { item: PairedListing
           <li key={r}>{r}</li>
         ))}
       </ul>
+      {canCompare && <ComparePhotos open={comparing} controls={pairId} onToggle={() => setComparing((c) => !c)} />}
     </ListingCard>
   )
 }

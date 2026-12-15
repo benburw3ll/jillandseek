@@ -8,4 +8,5 @@ export {
   type Search,
   scoreListing,
 } from './score.ts'
+export { type TownCover, townCover } from './townCover.ts'
 export { type BreedRead, lookalikeOf, readBreeds, readColors } from './words.ts'

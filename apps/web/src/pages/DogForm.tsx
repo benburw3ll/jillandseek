@@ -36,7 +36,10 @@ type Fields = {
   label: string
   town: string
   place: string
-  /** The day and the time of day the dog was last seen, as the two pickers hold them. */
+  /**
+   * The day and the time of day the dog was last seen, as the two pickers hold them. The time is
+   * optional (#94): with none, only the day is known.
+   */
   day: string
   time: string
   breeds: string
@@ -78,14 +81,15 @@ const LOOK_WORDS: Record<Look, string> = {
 const pad = (n: number) => String(n).padStart(2, '0')
 
 function fieldsOf(dog: Dog): Fields {
-  // The moment it was last seen, as a day and a time in the browser's own time zone.
+  // The moment it was last seen, as a day and a time in the browser's own time zone. A dog saved
+  // with the day alone shows no time: the start of the day it is stored at was never said.
   const seen = new Date(dog.lastSeenAt)
   return {
     label: dog.label ?? '',
     town: dog.lastSeenTown,
     place: dog.lastSeenPlace ?? '',
     day: dayOf(seen),
-    time: `${pad(seen.getHours())}:${pad(seen.getMinutes())}`,
+    time: dog.lastSeenDayOnly ? '' : `${pad(seen.getHours())}:${pad(seen.getMinutes())}`,
     breeds: dog.traits.breeds.join(', '),
     colors: dog.traits.colors.join(', '),
     size: dog.traits.size,
@@ -104,10 +108,13 @@ const words = (text: string) =>
 const orNull = (text: string) => (text.trim() === '' ? null : text.trim())
 
 function bodyOf(f: Fields): DogFormBody {
-  const seen = f.day === '' || f.time === '' ? null : new Date(`${f.day}T${f.time}`)
+  // With the day alone, the moment is the start of that day on this computer's clock, so a listing
+  // dated that same day is never earlier than it (#94).
+  const seen = f.day === '' ? null : new Date(`${f.day}T${f.time === '' ? '00:00' : f.time}`)
   return {
     label: orNull(f.label),
     lastSeenAt: seen === null || Number.isNaN(seen.getTime()) ? '' : seen.toISOString(),
+    lastSeenDayOnly: f.time === '',
     lastSeenTown: f.town,
     lastSeenPlace: orNull(f.place),
     traits: { breeds: words(f.breeds), colors: words(f.colors), size: f.size, sex: f.sex, age: f.age },
@@ -116,13 +123,13 @@ function bodyOf(f: Fields): DogFormBody {
   }
 }
 
-/** A place a problem can be: a field, the day and time together (`seen`), or the photos. */
+/** A place a problem can be: a field, the day (`seen`), or the photos. */
 type Spot = keyof Fields | 'seen' | 'photos'
 
 /** The field each schema path belongs to, and what to say when it is wrong. */
 const PROBLEMS: Record<string, { field: Spot; text: string }> = {
   lastSeenTown: { field: 'town', text: 'Pick the town from the list of Minnesota towns.' },
-  lastSeenAt: { field: 'seen', text: 'Give the date and time the dog was last seen.' },
+  lastSeenAt: { field: 'seen', text: 'Give the day the dog was last seen.' },
   label: { field: 'label', text: 'Keep the label under 100 characters.' },
   lastSeenPlace: { field: 'place', text: 'Keep the street or landmark under 200 characters.' },
   traits: { field: 'breeds', text: 'Use at most 20 breed and 20 colour words, each under 60 characters.' },
@@ -178,6 +185,12 @@ function fillFrom(read: PhotoRead, f: Fields): { next: Fields; filled: Look[] } 
 
 type Problem = { field: Spot; text: string }
 
+/** A time was typed that does not read as one: the search stops, since a guess could be wrong. */
+const UNREAD_TIME: Problem = {
+  field: 'time',
+  text: 'The time does not read as one. Type one like 5:30 PM, pick one from the list, or leave it empty.',
+}
+
 /** A photo picked on the edit page and not saved yet, shown from the browser's own copy. */
 function PickedPhoto({ file, onRemove }: { file: File; onRemove: () => void }) {
   const [url, setUrl] = useState<string | null>(null)
@@ -218,6 +231,8 @@ export function DogFormView({
   const [fields, setFields] = useState<Fields>(given ? fieldsOf(given) : EMPTY)
   const [photos, setPhotos] = useState<string[]>(given?.photos ?? [])
   const [files, setFiles] = useState<File[]>([])
+  // Typed text in the time field that does not read as a time (the field then holds '').
+  const [timeUnread, setTimeUnread] = useState(false)
   const [problems, setProblems] = useState<Problem[]>([])
   const [status, setStatus] = useState<string>('')
   const [busy, setBusy] = useState(false)
@@ -331,12 +346,13 @@ export function DogFormView({
     e.preventDefault()
     const body = bodyOf(fields)
     const parsed = DogForm.safeParse(body)
-    if (!parsed.success) {
+    if (!parsed.success || timeUnread) {
       const found = new Map<Spot, Problem>()
-      for (const issue of parsed.error.issues) {
+      for (const issue of parsed.error?.issues ?? []) {
         const p = PROBLEMS[String(issue.path[0])]
         if (p !== undefined && !found.has(p.field)) found.set(p.field, p)
       }
+      if (timeUnread) found.set(UNREAD_TIME.field, UNREAD_TIME)
       return show([...found.values()])
     }
     setBusy(true)
@@ -432,7 +448,7 @@ export function DogFormView({
         </p>
         {problemFor('town')}
       </div>
-      {/* The day and the time are one answer in two fields: a problem with either is said once. */}
+      {/* The day and the time are one answer in two fields; the time may be left out (#94). */}
       <div className="field-row">
         <div className="field">
           <label htmlFor="dog-seen" id="dog-seen-label">
@@ -444,22 +460,27 @@ export function DogFormView({
             onChange={set('day')}
             labelledBy="dog-seen-label"
             describedBy={describedBy('seen')}
-            invalid={has('seen') && fields.day === ''}
+            invalid={has('seen')}
             noFuture
             quick
           />
         </div>
         <div className="field">
-          <label htmlFor="dog-time">Time</label>
+          <label htmlFor="dog-time">Time {optional}</label>
           <TimePicker
             id="dog-time"
             value={fields.time}
             onChange={set('time')}
-            describedBy={describedBy('seen')}
-            invalid={has('seen') && fields.time === ''}
+            onUnread={setTimeUnread}
+            describedBy="dog-time-hint"
+            invalid={has('time') && timeUnread}
           />
         </div>
       </div>
+      <p id="dog-time-hint" className="field__hint">
+        Leave the time empty if it is not known: the day is enough to search.
+      </p>
+      {/* Text that does not read as a time is said under the time field itself. */}
       {problemFor('seen')}
       <div className="field">
         <label htmlFor="dog-place">Street or landmark {optional}</label>
@@ -599,11 +620,9 @@ export function DogFormView({
                 <a
                   href={`#dog-${p.field}`}
                   onClick={(e) => {
-                    // Move focus to the field itself, not only scroll to it. With the day given,
-                    // it is the time that is missing.
+                    // Move focus to the field itself, not only scroll to it.
                     e.preventDefault()
-                    const spot = p.field === 'seen' && fields.day !== '' ? 'time' : p.field
-                    document.getElementById(`dog-${spot}`)?.focus()
+                    document.getElementById(`dog-${p.field}`)?.focus()
                   }}
                 >
                   {p.text}

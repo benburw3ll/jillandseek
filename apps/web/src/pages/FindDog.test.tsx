@@ -54,7 +54,7 @@ describe('Find a dog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     const summary = await screen.findByRole('alert')
     expect(summary.textContent).toContain('Pick the town from the list')
-    expect(summary.textContent).toContain('Give the date and time')
+    expect(summary.textContent).toContain('Give the day the dog was last seen')
     await waitFor(() => expect(document.activeElement).toBe(summary))
     expect(calls.filter((c) => c.method !== 'GET')).toEqual([])
   })
@@ -91,21 +91,61 @@ describe('Find a dog', () => {
     expect(calls.every((c) => c.path.startsWith('/api/'))).toBe(true)
   })
 
-  it('asks for the time when only the day is given, and saves nothing', async () => {
-    const calls = api((m, p) => (m === 'GET' && p === '/api/dogs' ? { items: [] } : undefined))
+  it('searches with the day alone: the start of that day, and the time kept as not known (#94)', async () => {
+    const calls = api((m, p) => {
+      if (m === 'GET' && p === '/api/dogs') return { items: [] }
+      if (m === 'POST' && p === '/api/dogs') return dog({ lastSeenDayOnly: true })
+      return undefined
+    })
     renderAt('/find')
+    const time = screen.getByLabelText('Time (optional)') as HTMLInputElement
+    // No example time sits in the empty field, where it could be taken for an answer.
+    expect(time.getAttribute('placeholder')).toBeNull()
     fireEvent.change(screen.getByLabelText('Minnesota town'), { target: { value: 'Ada' } })
     fireEvent.click(screen.getByLabelText('Day'))
     fireEvent.click(screen.getByRole('button', { name: 'Yesterday' }))
+    fireEvent.change(screen.getByLabelText('Breed words'), { target: { value: 'zorbulon hound' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    expect(await screen.findByText('The dog was saved.')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    const post = calls.find((c) => c.method === 'POST')
+    expect(post?.body).toMatchObject({ lastSeenTown: 'Ada', lastSeenDayOnly: true })
+    // The moment is the start of yesterday on this computer's clock.
+    const sent = seenIn(post?.body)
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
+    expect(dayOf(sent)).toBe(dayOf(yesterday))
+    expect([sent.getHours(), sent.getMinutes()]).toEqual([0, 0])
+  })
+
+  it('asks only for the day when the day is missing, and saves nothing', async () => {
+    const calls = api((m, p) => (m === 'GET' && p === '/api/dogs' ? { items: [] } : undefined))
+    renderAt('/find')
+    fireEvent.change(screen.getByLabelText('Minnesota town'), { target: { value: 'Ada' } })
+    fireEvent.change(screen.getByLabelText('Time (optional)'), { target: { value: '6:00 am' } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     const summary = await screen.findByRole('alert')
-    expect(summary.textContent).toContain('Give the date and time')
-    expect(summary.textContent).not.toContain('Pick the town')
-    // The time is the field that is marked, and the problem's link goes to it.
-    expect(screen.getByLabelText('Time').getAttribute('aria-invalid')).toBe('true')
-    expect(screen.getByLabelText('Day').hasAttribute('data-invalid')).toBe(false)
-    fireEvent.click(within(summary).getByRole('link', { name: /Give the date and time/ }))
-    expect(document.activeElement).toBe(screen.getByLabelText('Time'))
+    expect(summary.textContent).toBe('Check this firstGive the day the dog was last seen.')
+    expect(screen.getByLabelText('Day').hasAttribute('data-invalid')).toBe(true)
+    expect(screen.getByLabelText('Time (optional)').getAttribute('aria-invalid')).toBeNull()
+    fireEvent.click(within(summary).getByRole('link', { name: /Give the day/ }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Day'))
+    expect(calls.filter((c) => c.method !== 'GET')).toEqual([])
+  })
+
+  it('stops the search when the time typed does not read as a time, and saves nothing', async () => {
+    const calls = api((m, p) => (m === 'GET' && p === '/api/dogs' ? { items: [] } : undefined))
+    renderAt('/find')
+    fireEvent.change(screen.getByLabelText('Minnesota town'), { target: { value: 'Ada' } })
+    seenYesterdayAt('half past zorbulon')
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    const summary = await screen.findByRole('alert')
+    expect(summary.textContent).toContain('The time does not read as one')
+    expect(summary.textContent).not.toContain('Give the day')
+    const time = screen.getByLabelText('Time (optional)')
+    expect(time.getAttribute('aria-invalid')).toBe('true')
+    fireEvent.click(within(summary).getByRole('link', { name: /The time does not read/ }))
+    expect(document.activeElement).toBe(time)
     expect(calls.filter((c) => c.method !== 'GET')).toEqual([])
   })
 
@@ -144,6 +184,25 @@ describe('Find a dog', () => {
     expect(patch?.body).not.toHaveProperty('lastSeenAt')
   })
 
+  it('shows a dog saved with the day alone with no time, and saving it again keeps the time not known', async () => {
+    const startOfDay = new Date(2026, 0, 9).toISOString()
+    const calls = api((m, p) => {
+      if (p === '/api/dogs/7') return dog({ lastSeenAt: startOfDay, lastSeenDayOnly: true })
+      if (m === 'GET' && p === '/api/dogs') return { items: [] }
+      return undefined
+    })
+    renderAt('/find/7')
+    const time = (await screen.findByLabelText('Time (optional)')) as HTMLInputElement
+    expect(time.value).toBe('')
+    expect(screen.getByLabelText('Day').textContent).toBe(shortDay('2026-01-09'))
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'made-up note' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+    const patch = calls.find((c) => c.method === 'PATCH')?.body
+    expect(patch).toMatchObject({ notes: 'made-up note', lastSeenDayOnly: true })
+    expect(patch).not.toHaveProperty('lastSeenAt')
+  })
+
   it('shows the saved moment as a day and a time, and sends it again once the time is changed', async () => {
     const calls = api((m, p) => {
       if (p === '/api/dogs/7') return dog()
@@ -151,7 +210,7 @@ describe('Find a dog', () => {
       return undefined
     })
     renderAt('/find/7')
-    const time = (await screen.findByLabelText('Time')) as HTMLInputElement
+    const time = (await screen.findByLabelText('Time (optional)')) as HTMLInputElement
     const seen = new Date(T0)
     expect(screen.getByLabelText('Day').textContent).toBe(shortDay(dayOf(seen)))
     expect(time.value).not.toBe('')

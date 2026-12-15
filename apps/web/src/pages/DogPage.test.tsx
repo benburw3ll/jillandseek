@@ -148,3 +148,144 @@ describe('the dog page', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('could not be loaded')
   })
 })
+
+describe('the line about the dog’s own town (#95)', () => {
+  // A made-up dog last seen in a town with no listing, placed at lat 0, lon 0.
+  const placed = { ...dog, lastSeenTown: 'Example Town', lat: 0, lon: 0, placePrecision: 'town' }
+  const strays = {
+    ...source,
+    id: 'quux-strays',
+    name: 'Quux Animal Control: stray dogs',
+    region: 'Quuxville',
+    access: 'automatic',
+    collector: 'quux-strays',
+    checkedOn: '2026-01-01',
+    checkNote: 'A made-up entry.',
+  }
+  const lostReports = {
+    ...strays,
+    id: 'quux-lost',
+    name: 'Quux Animal Control: dogs reported lost',
+    listingKinds: ['lost'],
+  }
+  const at = (id: number, extra: Record<string, unknown>) => ({ match: match(id), listing: listing(id, extra) })
+  const show = (items: unknown[], sources: unknown[] = [source, strays, lostReports]) => {
+    fakeApi({
+      ...api({ items, ranAt: RAN }),
+      '/api/dogs/7': placed,
+      '/api/sources': { items: sources, listingCounts: {} },
+    })
+    renderAt('/dogs/7')
+  }
+  const note = async () => screen.findByRole('note', { name: 'What is held from Example Town' })
+
+  it('says none was found in the town, how far the nearest was, and which lists are read', async () => {
+    // About 40 km and about 100 km north of the dog's town.
+    show([
+      at(1, { town: 'Quuxville', lat: 0.36, lon: 0, placePrecision: 'town' }),
+      at(2, { town: 'Zorbulon Falls', lat: 0.9, lon: 0, placePrecision: 'town' }),
+    ])
+    const line = await note()
+    expect(line.textContent).toContain(
+      'None of these dogs was found in Example Town. The nearest was about 40 km away.',
+    )
+    // The lists read for found dogs and the place they cover; the lost reports are left out.
+    expect(line.textContent).toContain('The one list Jill and Seek reads by itself covers only Quuxville')
+    expect(line.textContent).toContain('Quux Animal Control: stray dogs')
+    expect(line.textContent).not.toContain('dogs reported lost')
+    const link = within(line).getByRole('link', { name: /Find who holds the dogs found in Example Town/ })
+    expect(link.getAttribute('href')).toBe('/sources?find=Example%20Town')
+    // What is held, never that the dog isn't there.
+    expect(line.textContent).not.toMatch(/not there|isn.t there|not found/i)
+    // Above the ranked listings.
+    const heading = screen.getByRole('heading', { name: 'Ranked listings (2)' })
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('is not shown when a listing still at its source is from the dog’s town', async () => {
+    show([at(1, { town: 'Example Town' }), at(2, { town: 'Quuxville' })])
+    expect(await screen.findByRole('heading', { name: 'Ranked listings (2)' })).toBeTruthy()
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('counts listings that give no place apart, and leaves the distance out when none is placed', async () => {
+    show([at(1, { town: null }), at(2, { town: null }), at(3, { town: 'Quuxville' })])
+    const line = await note()
+    expect(line.textContent).toContain(
+      'None of these dogs is listed as found in Example Town, and 2 give no town at all.',
+    )
+    expect(line.textContent).not.toContain('km')
+  })
+
+  it('still shows when one from the town is gone from its source, and without the lists when they can’t load', async () => {
+    show([at(1, { town: 'Example Town', goneAt: '2026-01-09T12:00:00.000Z' })], [])
+    const line = await note()
+    expect(line.textContent).toContain('None of these dogs was found in Example Town.')
+    expect(line.textContent).not.toContain('reads by itself')
+  })
+})
+
+describe('comparing photos (#93)', () => {
+  const PHOTO = `${'ab'.repeat(16)}.png`
+  const withPhoto = { ...dog, photos: [PHOTO] }
+  const snap = (id: number) => [`https://shelter.example.com/photos/Z-${id}.jpg`]
+  const show = (items: unknown[], shownDog: unknown = withPhoto) => {
+    fakeApi({ ...api({ items, ranAt: RAN }), '/api/dogs/7': shownDog })
+    renderAt('/dogs/7')
+  }
+  const card = (heading: string) =>
+    screen
+      .getAllByRole('listitem')
+      .find((li) => li.classList.contains('listing-card') && li.textContent?.includes(heading)) as HTMLElement
+
+  it('opens the dog’s photo beside a strong or possible listing’s, inside its card, and closes it', async () => {
+    show([
+      {
+        match: match(2),
+        listing: listing(2, { photoUrls: snap(2), traits: { ...listing(2).traits, breeds: ['quux strong'] } }),
+      },
+      {
+        match: match(4, { band: 'possible', score: 0.5 }),
+        listing: listing(4, { photoUrls: snap(4), traits: { ...listing(4).traits, breeds: ['quux possible'] } }),
+      },
+    ])
+    await screen.findByRole('heading', { name: 'Ranked listings (2)' })
+    const strong = card('quux strong')
+    const button = within(strong).getByRole('button', { name: 'Compare photos' })
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    const pair = within(strong).getByRole('region', { name: 'The two photos side by side' })
+    expect(button.getAttribute('aria-controls')).toBe(pair.id)
+    expect(within(pair).getByRole('img', { name: 'The missing dog' }).getAttribute('src')).toBe(
+      `/api/dogs/7/photos/${PHOTO}`,
+    )
+    expect(within(pair).getByRole('img', { name: 'This listing' }).getAttribute('src')).toBe(snap(2)[0])
+    // The standing note stays in view with the pair.
+    expect(within(pair).getByText(/A ranking is not an identification/)).toBeTruthy()
+    // The other card is not opened by it.
+    expect(within(card('quux possible')).queryByRole('region')).toBeNull()
+    fireEvent.click(within(strong).getByRole('button', { name: 'Hide the photos' }))
+    expect(within(strong).queryByRole('region')).toBeNull()
+    expect(within(card('quux possible')).getByRole('button', { name: 'Compare photos' })).toBeTruthy()
+  })
+
+  it('offers no comparison on a weak or set-aside match, or when either side has no photo', async () => {
+    show([
+      { match: match(2, { band: 'weak', score: 0.3 }), listing: listing(2, { photoUrls: snap(2) }) },
+      { match: match(1), listing: listing(1) },
+      {
+        match: match(3, { setAsideReason: 'before-missing', band: 'weak', reasons: ['Set aside: made up'] }),
+        listing: listing(3, { photoUrls: snap(3) }),
+      },
+    ])
+    await screen.findByRole('heading', { name: 'Ranked listings (2)' })
+    expect(screen.queryByRole('button', { name: 'Compare photos' })).toBeNull()
+  })
+
+  it('offers no comparison when the dog has no photo', async () => {
+    show([{ match: match(2), listing: listing(2, { photoUrls: snap(2) }) }], dog)
+    await screen.findByRole('heading', { name: 'Ranked listings (1)' })
+    expect(screen.queryByRole('button', { name: 'Compare photos' })).toBeNull()
+  })
+})

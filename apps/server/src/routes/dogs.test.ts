@@ -284,6 +284,53 @@ describe('matches', () => {
     expect(((await rerun.json()) as { ranAt: string }).ranAt).toBe('2026-01-12T12:00:00.000Z')
   })
 
+  it('saves and ranks a dog known only by its day, and never sets aside a listing dated that day', async () => {
+    const { request, store } = setup()
+    const ids = withListings(store)
+    // Dated the same day as a date with no time (midnight UTC, before the day starts in
+    // Minnesota), and later that day.
+    const at = (key: string, postedAt: string) =>
+      store.repo.upsertListing(
+        {
+          sourceId: 'example-portal',
+          sourceKey: key,
+          url: `https://portal.example.com/${key}`,
+          kind: 'found',
+          species: 'dog',
+          postedAt,
+          traits: { breeds: ['quux hound'], colors: ['teal'] },
+        },
+        T0,
+      ).id
+    const sameDate = at('ex-3', '2026-01-11T00:00:00.000Z')
+    const sameDay = at('ex-4', '2026-01-11T21:00:00.000Z')
+    // The start of 11 January on a Minnesota clock, as the form sends a day with no time.
+    const startOfDay = '2026-01-11T06:00:00.000Z'
+    const res = await request(
+      '/api/dogs',
+      send('POST', { label: 'Zorbulon', lastSeenAt: startOfDay, lastSeenDayOnly: true, lastSeenTown: 'Afton' }),
+    )
+    expect(res.status).toBe(201)
+    const dog = (await res.json()) as { id: number; lastSeenAt: string; lastSeenDayOnly: boolean }
+    expect(dog).toMatchObject({ lastSeenAt: startOfDay, lastSeenDayOnly: true })
+
+    const body = (await (await request(`/api/dogs/${dog.id}/matches`)).json()) as {
+      items: { match: { listingId: number; band: string; setAsideReason: string | null } }[]
+    }
+    const of = (id: number) => body.items.find((i) => i.match.listingId === id)?.match
+    for (const id of [ids.after, sameDate, sameDay]) expect(of(id)?.setAsideReason).toBeNull()
+    expect(of(ids.before)?.setAsideReason).toBe('before-missing')
+    // Ranked: the listings nothing sets aside come first.
+    expect(body.items.at(-1)?.match.listingId).toBe(ids.before)
+
+    // A change to anything else keeps the time not known.
+    const edited = await request(`/api/dogs/${dog.id}`, send('PATCH', { notes: 'a made-up note' }))
+    expect(await edited.json()).toMatchObject({ lastSeenAt: startOfDay, lastSeenDayOnly: true })
+    // A dog given a time says so.
+    const timed = await request(`/api/dogs/${dog.id}`, send('PATCH', { lastSeenAt: T0, lastSeenDayOnly: false }))
+    expect(await timed.json()).toMatchObject({ lastSeenAt: T0, lastSeenDayOnly: false })
+  })
+
   it('keeps a saved dog when matching after the save fails', async () => {
     const { request, store } = setup()
     store.repo.matchDog = () => {

@@ -146,7 +146,9 @@ describe('the search on the home screen', () => {
 
     const results = await screen.findByRole('region', { name: 'Search results' })
     expect(await within(results).findByRole('heading', { level: 2, name: 'Listings for Zorbulon' })).toBeTruthy()
-    const ranked = within(results).getByRole('heading', { level: 3, name: 'Ranked listings (2)' }).nextElementSibling
+    expect(within(results).getByRole('heading', { level: 3, name: 'Ranked listings (2)' })).toBeTruthy()
+    // The first list of cards is the ranked one; the set-aside ones are folded under it.
+    const ranked = results.querySelector('.listing-cards')
     const cards = within(ranked as HTMLElement)
       .getAllByRole('listitem')
       .filter((li) => li.classList.contains('listing-card'))
@@ -154,6 +156,10 @@ describe('the search on the home screen', () => {
     expect(within(cards[0] as HTMLElement).getByText('Strong')).toBeTruthy()
     expect(within(cards[0] as HTMLElement).getByText('Found 3 km from where she was last seen')).toBeTruthy()
     expect(within(results).getByText(/^Set aside \(1\)/)).toBeTruthy()
+    // The listings are all from another town, and the results say so (#95).
+    expect(within(results).getByRole('note', { name: 'What is held from Ada' }).textContent).toContain(
+      'None of these dogs was found in Ada.',
+    )
     expect(
       within(results).getByText(
         'A ranking is not an identification. Go and see any dog that might be yours, in person.',
@@ -166,6 +172,41 @@ describe('the search on the home screen', () => {
     // A ranking, never a score or an identification.
     expect(results.textContent).not.toMatch(/%|0\.8765|score|identified|found your dog/i)
     expect(calls.filter((c) => c.method === 'POST' && c.path === '/api/dogs')).toHaveLength(1)
+  })
+
+  it('opens the dog’s photo beside a strong listing’s on the same screen (#93)', async () => {
+    const withPhotos = {
+      ...matches,
+      items: matches.items.map((i) => ({
+        ...i,
+        listing: { ...i.listing, photoUrls: [`https://shelter.example.com/photos/${i.listing.id}.jpg`] },
+      })),
+    }
+    api((m, p) => {
+      if (m === 'GET' && p === '/api/ai') return aiOff
+      if (m === 'GET' && p === '/api/dogs') return { items: [] }
+      if ((m === 'POST' && p === '/api/dogs') || (m === 'GET' && p === '/api/dogs/7'))
+        return dog({ photos: [PHOTO_NAME] })
+      if (m === 'GET' && p === '/api/dogs/7/matches') return withPhotos
+      if (m === 'GET' && p === '/api/sources') return { items: [source], listingCounts: {} }
+      return undefined
+    })
+    renderAt('/')
+    whereAndWhen()
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    const results = await screen.findByRole('region', { name: 'Search results' })
+    await within(results).findByRole('heading', { level: 3, name: 'Ranked listings (2)' })
+    // The strong match only: the weak and the set-aside ones offer no comparison.
+    const buttons = within(results).getAllByRole('button', { name: 'Compare photos' })
+    expect(buttons).toHaveLength(1)
+    fireEvent.click(buttons[0] as HTMLElement)
+    const pair = within(results).getByRole('region', { name: 'The two photos side by side' })
+    expect(within(pair).getByRole('img', { name: 'The missing dog' }).getAttribute('src')).toBe(
+      `/api/dogs/7/photos/${PHOTO_NAME}`,
+    )
+    expect(within(pair).getByRole('img', { name: 'This listing' }).getAttribute('src')).toBe(
+      'https://shelter.example.com/photos/2.jpg',
+    )
   })
 
   it('moves the keyboard focus to the results after a save', async () => {
@@ -356,7 +397,7 @@ describe('a photo that fills in the traits', () => {
     expect(reads[0]?.headers['content-type']).toBe('image/png')
   })
 
-  it('never fills the town or the time: it asks for them, and the search then runs on the same screen', async () => {
+  it('never fills the town or the day: it asks for them, and the search then runs on the same screen', async () => {
     const calls = usual({ ai: aiOn })
     renderAt('/')
     await screen.findByText(/a photo you add is sent to the Claude API/)
@@ -364,7 +405,7 @@ describe('a photo that fills in the traits', () => {
     expect(await screen.findByText(/Check them, then say where and when the dog was last seen\./)).toBeTruthy()
     expect(field('Minnesota town').value).toBe('')
     expect(field('Day').textContent).toBe('Pick the day')
-    expect(field('Time').value).toBe('')
+    expect(field('Time (optional)').value).toBe('')
     expect(field('Street or landmark (optional)').value).toBe('')
     expect(field('Label (optional)').value).toBe('')
 
@@ -372,7 +413,7 @@ describe('a photo that fills in the traits', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     const summary = await screen.findByRole('alert')
     expect(summary.textContent).toContain('Pick the town from the list')
-    expect(summary.textContent).toContain('Give the date and time')
+    expect(summary.textContent).toContain('Give the day the dog was last seen')
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/dogs')).toBe(false)
 
     whereAndWhen()

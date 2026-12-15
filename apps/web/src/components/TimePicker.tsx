@@ -13,6 +13,7 @@ export function TimePicker({
   onChange,
   describedBy,
   invalid,
+  onUnread,
 }: {
   id: string
   /** The time as `HH:MM` on the 24-hour clock, or '' for none. */
@@ -20,6 +21,11 @@ export function TimePicker({
   onChange: (time: string) => void
   describedBy?: string
   invalid?: boolean
+  /**
+   * Told whether what is typed fails to read as a time. The field holds '' both when it is empty
+   * and when what is typed is not a time, and only this tells the two apart.
+   */
+  onUnread?: (unread: boolean) => void
 }) {
   const listId = useId()
   const problemId = useId()
@@ -60,6 +66,7 @@ export function TimePicker({
 
   const pick = (time: string) => {
     onChange(time)
+    onUnread?.(false)
     setTyped(null)
     setOpen(false)
     setActive(-1)
@@ -104,7 +111,9 @@ export function TimePicker({
           onChange={(e) => {
             setTyped(e.target.value)
             // A time is held as soon as what is typed reads as one, and not before.
-            onChange(parseTime(e.target.value) ?? '')
+            const read = parseTime(e.target.value)
+            onChange(read ?? '')
+            onUnread?.(e.target.value.trim() !== '' && read === null)
             setOpen(document.activeElement === e.target)
             setActive(-1)
           }}
@@ -122,7 +131,6 @@ export function TimePicker({
           onKeyDown={onKeyDown}
           autoComplete="off"
           spellCheck={false}
-          placeholder="5:30 PM"
         />
       </div>
       <div id={listId} ref={list} className="popover options" role="listbox" aria-label="Times" hidden={!showing}>
