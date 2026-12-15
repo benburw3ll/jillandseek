@@ -243,4 +243,12 @@ describe('Sources', () => {
     expect(screen.getByText(/of 400 sources match/)).toBeTruthy()
     expect(counts()).toEqual(['399', '3', '0'])
   })
+
+  it('starts filtered when a dog’s results link to it with a town to find (#95)', async () => {
+    fakeApi({ '/api/sources': { items: madeUpRegistry(400) }, '/api/sweeps': { items: [] } })
+    renderAt('/sources?find=Gribbleton%20County')
+    const field = (await screen.findByLabelText('Find a source')) as HTMLInputElement
+    expect(field.value).toBe('Gribbleton County')
+    expect(screen.getByText('100 of 400 sources match.')).toBeTruthy()
+  })
 })

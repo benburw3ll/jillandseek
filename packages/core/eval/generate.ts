@@ -204,6 +204,7 @@ export function generateSet(options: EvalOptions): EvalSet {
       id,
       label: `Eval dog ${id}`,
       lastSeenAt: iso(seenMs),
+      lastSeenDayOnly: false,
       lastSeenTown: town.name,
       lastSeenPlace: null,
       lat: town.lat,

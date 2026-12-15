@@ -17,18 +17,20 @@ const known = (value: string) => (value === 'unknown' ? null : value)
  * One listing: its photo from the source, what it says, where and when, and the original post.
  * The breed words are its heading, since a listing has no name. `band` sits on the top line,
  * across from the kind, and `children` go under the heading: the dog page puts a match's band
- * and its reasons there.
+ * and its reasons there. `below` runs the card's whole width under both: a pair of photos (#93).
  */
 export function ListingCard({
   listing: l,
   sourceName,
   band,
   children,
+  below,
 }: {
   listing: Listing
   sourceName: string
   band?: ReactNode
   children?: ReactNode
+  below?: ReactNode
 }) {
   const photo = l.photoUrls[0]
   // The post's own words come first. The town follows only when they don't already name it.
@@ -84,6 +86,7 @@ export function ListingCard({
           </a>
         </p>
       </div>
+      {below}
     </li>
   )
 }

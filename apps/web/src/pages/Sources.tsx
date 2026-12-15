@@ -1,5 +1,6 @@
 import type { Source, Sweep } from '@jillandseek/core'
 import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react'
+import { useSearch } from 'wouter'
 import { clearBlock, fetchSources, type SourceList } from '../api/sources.ts'
 import { fetchSweeps } from '../api/sweeps.ts'
 import { Icon } from '../components/Icon.tsx'
@@ -116,7 +117,9 @@ export function Sources() {
  * filter runs here, without asking the server.
  */
 function Registry({ list }: { list: SourceList }) {
-  const [query, setQuery] = useState('')
+  // A link may name what to find (`/sources?find=Example Town`), as a dog's results do (#95).
+  const search = useSearch()
+  const [query, setQuery] = useState(() => new URLSearchParams(search).get('find') ?? '')
   /** The folds the owner opened or closed since the filter last changed. */
   const [folds, setFolds] = useState<Partial<Record<Folding, boolean>>>({})
   /** Sources the owner cleared on this visit. */

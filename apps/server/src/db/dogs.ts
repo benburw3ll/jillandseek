@@ -23,6 +23,7 @@ export function dogFromRow(row: Row): Dog {
     id: row.id,
     label: row.label,
     lastSeenAt: row.last_seen_at,
+    lastSeenDayOnly: row.last_seen_day_only === 1,
     lastSeenTown: row.last_seen_town,
     lastSeenPlace: row.last_seen_place,
     lat: row.lat,
@@ -43,6 +44,7 @@ function dogColumns(d: Omit<Dog, 'id' | 'createdAt'>): Record<string, SQLInputVa
   return {
     label: d.label,
     last_seen_at: d.lastSeenAt,
+    last_seen_day_only: d.lastSeenDayOnly ? 1 : 0,
     last_seen_town: d.lastSeenTown,
     last_seen_place: d.lastSeenPlace,
     lat: d.lat,

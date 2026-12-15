@@ -46,6 +46,12 @@ export function photoTypeOf(name: string): PhotoType | null {
 const fields = {
   label: z.string().trim().min(1).max(100).nullable(),
   lastSeenAt: Instant,
+  /**
+   * The owner gave the day the dog was last seen and no time (#94). `lastSeenAt` is then the
+   * start of that day on the owner's clock, so a listing dated that same day is never earlier,
+   * and the time is not known: it is never shown or guessed (ADR-0005 point 4).
+   */
+  lastSeenDayOnly: z.boolean(),
   /** A Minnesota town. */
   lastSeenTown: z.string().trim().min(1).max(100),
   /** An optional street or landmark. */
@@ -64,6 +70,7 @@ export const DogInput = z
   .strictObject({
     ...fields,
     label: fields.label.default(null),
+    lastSeenDayOnly: fields.lastSeenDayOnly.default(false),
     lastSeenPlace: fields.lastSeenPlace.default(null),
     lat: fields.lat.default(null),
     lon: fields.lon.default(null),
@@ -80,6 +87,7 @@ export type DogInputBody = z.input<typeof DogInput>
 export const DogPatch = z.strictObject({
   label: fields.label.optional(),
   lastSeenAt: fields.lastSeenAt.optional(),
+  lastSeenDayOnly: fields.lastSeenDayOnly.optional(),
   lastSeenTown: fields.lastSeenTown.optional(),
   lastSeenPlace: fields.lastSeenPlace.optional(),
   lat: fields.lat.optional(),
@@ -97,6 +105,8 @@ export const Dog = z
   .object({
     id: z.number().int().positive(),
     ...fields,
+    // An answer from a server older than #94 has no such field: its time was given.
+    lastSeenDayOnly: fields.lastSeenDayOnly.default(false),
     /** File names inside the data home's `photos/`, deleted with the dog. */
     photos: z.array(PhotoName).max(5),
     status: DogStatus,
@@ -130,6 +140,7 @@ function placeTown(name: string) {
 const formFields = {
   label: fields.label,
   lastSeenAt: fields.lastSeenAt,
+  lastSeenDayOnly: fields.lastSeenDayOnly,
   lastSeenTown: KnownTown,
   lastSeenPlace: fields.lastSeenPlace,
   traits: fields.traits,
@@ -142,6 +153,7 @@ export const DogForm = z
   .strictObject({
     ...formFields,
     label: formFields.label.default(null),
+    lastSeenDayOnly: formFields.lastSeenDayOnly.default(false),
     lastSeenPlace: formFields.lastSeenPlace.default(null),
     traits: formFields.traits.default(unknownTraits),
     marks: formFields.marks.default(null),
@@ -155,6 +167,7 @@ export const DogFormPatch = z
   .strictObject({
     label: formFields.label.optional(),
     lastSeenAt: formFields.lastSeenAt.optional(),
+    lastSeenDayOnly: formFields.lastSeenDayOnly.optional(),
     lastSeenTown: formFields.lastSeenTown.optional(),
     lastSeenPlace: formFields.lastSeenPlace.optional(),
     traits: formFields.traits.optional(),

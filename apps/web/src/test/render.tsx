@@ -42,7 +42,7 @@ export function seenYesterdayAt(time: string) {
   fireEvent.click(
     within(screen.getByRole('dialog', { name: 'Choose a day' })).getByRole('button', { name: 'Yesterday' }),
   )
-  fireEvent.change(screen.getByLabelText('Time'), { target: { value: time } })
+  fireEvent.change(screen.getByLabelText('Time (optional)'), { target: { value: time } })
 }
 
 export const listing = (id: number, extra: Record<string, unknown> = {}) => ({
@@ -64,7 +64,7 @@ export const listing = (id: number, extra: Record<string, unknown> = {}) => ({
   placePrecision: 'unknown',
   traits: { breeds: ['zorbulon hound'], colors: ['teal'], size: 'small', sex: 'unknown', age: 'unknown' },
   text: null,
-  photoUrls: [],
+  photoUrls: [] as string[],
   contact: null,
   ...extra,
 })
