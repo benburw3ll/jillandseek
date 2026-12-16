@@ -24,6 +24,9 @@ describe('dogKeyOf', () => {
     expect(dogKeyOf('https://24petconnect.com/XmplStrayPets/Details/XMPL/A000001')).toBe(key)
     expect(dogKeyOf('https://www.24petconnect.com/XmplAdoptablePets/Details/xmpl/a000001/?at=DOG#top')).toBe(key)
     expect(dogKeyOf('https://24petconnect.com/XmplStrayPets/Details/XMPL/A000002')).not.toBe(key)
+    // A report's number is not an animal's: a lost report never joins a found one, or a stray.
+    expect(dogKeyOf('https://24petconnect.com/XmplLostPets/Details/XMPL/A000001')).toBeNull()
+    expect(dogKeyOf('https://24petconnect.com/XmplFoundPets/Details/XMPL/A000001')).toBeNull()
     // A list's own page, another site's page of the same shape and words are not a dog's page.
     expect(dogKeyOf('https://24petconnect.com/XmplStrayPets?at=DOG')).toBeNull()
     expect(dogKeyOf('https://board.example.org/XmplStrayPets/Details/XMPL/A000001')).toBeNull()

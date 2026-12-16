@@ -106,11 +106,16 @@ const HELD_BY = /^held by:[ \t]*(\S.*)$/im
 /** A holder who is the finder, whoever else the line names after. */
 const FINDER_HOLDS = /^(?:the )?finder\b|\bfinder's (?:home|house|place|yard|garage)\b/
 
+/** A keeper who was told of the dog, or a holder nobody knows. */
+const ONLY_TOLD = /\b(?:unknown|called|contacted|notified|told|reported|alerted)\b/
+
 /** Who the "Held by" line names, `finder` when it is the finder, or null with no such line or no keeper in it. */
 function keeperInHeldBy(words: string): Keeper | 'finder' | null {
   const line = HELD_BY.exec(words)?.[1]?.toLowerCase().replace(/[’`]/g, "'")
   if (line === undefined) return null
   if (FINDER_HOLDS.test(line) || FINDER_HAS.test(line)) return 'finder'
+  // A keeper the line only mentions, one that was called or that scanned the dog, holds nothing.
+  if (NOT_SO.test(line) || SCAN.test(line) || ONLY_TOLD.test(line)) return null
   return keeperInClause(line) ?? keepersIn(line)[0]?.who ?? null
 }
 

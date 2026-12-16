@@ -25,10 +25,15 @@ export function onTwoSites(a: string, b: string): boolean {
  * The name of the one dog a link reaches, whichever of its site's lists the link goes through, or
  * null for a link no rule here knows, which keeps its exact link. On 24petconnect.com a dog's page
  * is `/<list>/Details/<shelter code>/<animal number>`: the shelter's code and the animal number
- * name the dog, so its page on the stray list and on the adoptable list are one dog.
+ * name the dog, so its page on the stray list and on the adoptable list are one dog. A report's
+ * page (the found and the lost lists) keeps its exact link: a report's number is the report's, and
+ * a lost report must never be taken for the found dog that carries the same one.
  */
 export function dogKeyOf(url: string): string | null {
   if (siteOf(url) !== '24petconnect.com') return null
-  const m = /^https?:\/\/[^/?#]*\/[^/?#]+\/Details\/([A-Za-z0-9]+)\/([A-Za-z0-9]+)\/?(?:[?#]|$)/i.exec(url.trim())
+  const m =
+    /^https?:\/\/[^/?#]*\/[^/?#]*(?:StrayPets|AdoptablePets)\/Details\/([A-Za-z0-9]+)\/([A-Za-z0-9]+)\/?(?:[?#]|$)/i.exec(
+      url.trim(),
+    )
   return m === null ? null : `24petconnect.com/${(m[1] ?? '').toUpperCase()}/${(m[2] ?? '').toUpperCase()}`
 }
