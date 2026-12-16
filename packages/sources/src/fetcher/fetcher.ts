@@ -21,10 +21,23 @@ export type GetOptions = {
    * contact form's, say) without being taken for a challenge: see `isChallenge`.
    */
   holds?: RegExp
+  /**
+   * What the site's own page says when the thing asked for is gone (#83): a dog taken off the list
+   * between the list's read and the read of its own page. With it, a 404 or a 410, or a page that
+   * says so and doesn't hold `holds`, fails with the code `gone` instead of blocking. A
+   * challenge's own words and headers still block, whatever the page says.
+   */
+  gone?: RegExp
 }
 
 /** What a collector is given: reads pages of its own source, and nothing else. */
 export type Fetcher = { get(url: string, options?: GetOptions): Promise<FetchedPage> }
+
+/** One picture as the fetcher read it: its bytes, never decoded here. */
+export type FetchedImage = { url: string; contentType: string; bytes: Uint8Array<ArrayBuffer> }
+
+/** Reads pictures from one source's own host, under every rule a page read follows (ADR-0011 point 6). */
+export type ImageFetcher = { getImage(url: string): Promise<FetchedImage> }
 
 /** The source said no: 403, 429, a challenge page, or robots. The sweep marks it blocked. */
 export class SourceBlocked extends Error {
@@ -53,7 +66,7 @@ export type FetcherOptions = {
   sleep?: (ms: number) => Promise<void>
   /** The HTTP call itself; tests pass one that reaches a local fake server. */
   transport?: (url: string, init: RequestInit) => Promise<Response>
-  /** The least time between two requests to one host. */
+  /** The least time between two requests to one host. A robots file's longer `Crawl-delay` wins. */
   hostSpacingMs?: number
   timeoutMs?: number
   /** Retries after a network error (never after an HTTP answer). */
@@ -64,6 +77,12 @@ export type FetcherOptions = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_REDIRECTS = 3
+
+/**
+ * The longest crawl delay one read can afford (#84). A host whose robots file asks for more is not
+ * read at all: the read fails with `crawl-delay-too-long` instead of waiting.
+ */
+export const MAX_CRAWL_DELAY_MS = 10 * 60 * 1000
 
 /** Words only a bot-check or challenge page carries, even when it answers 200. */
 const CHALLENGE_MARKERS = [
@@ -88,6 +107,13 @@ const WIDGET_MARKERS = [
 /** Headers a bot-check answer carries. */
 const CHALLENGE_HEADERS = ['cf-mitigated', 'x-datadome', 'x-amzn-waf-action']
 
+/** A challenge's own sign (its headers or words), only a captcha widget, or neither. */
+function challengeSign(headers: Headers, body: string): 'challenge' | 'widget' | null {
+  if (CHALLENGE_HEADERS.some((h) => headers.get(h) !== null)) return 'challenge'
+  if (CHALLENGE_MARKERS.some((re) => re.test(body))) return 'challenge'
+  return WIDGET_MARKERS.some((re) => re.test(body)) ? 'widget' : null
+}
+
 /**
  * Whether an answer is a challenge. A challenge page stands in place of the content; a contact
  * form's captcha sits beside it. So a captcha widget is taken for a challenge, as it always was,
@@ -96,16 +122,27 @@ const CHALLENGE_HEADERS = ['cf-mitigated', 'x-datadome', 'x-amzn-waf-action']
  * with a widget is only read when its content is already there without one.
  */
 export function isChallenge(headers: Headers, body: string, holds?: RegExp): boolean {
-  if (CHALLENGE_HEADERS.some((h) => headers.get(h) !== null)) return true
-  if (CHALLENGE_MARKERS.some((re) => re.test(body))) return true
-  if (!WIDGET_MARKERS.some((re) => re.test(body))) return false
+  const sign = challengeSign(headers, body)
+  if (sign !== 'widget') return sign === 'challenge'
   // `search` ignores a pattern's lastIndex, so a global pattern gives the same answer every time.
   return holds === undefined || body.search(holds) === -1
+}
+
+/**
+ * Whether an answer is the site's own word that the thing asked for is gone: a 404 or a 410, or
+ * a page that says so in the caller's words (`gone`). A page with the content (`holds`) is never
+ * gone. The caller checks a challenge's own sign first: that always blocks.
+ */
+function saysGone(status: number, body: string, gone: RegExp, holds: RegExp | undefined): boolean {
+  if (holds !== undefined && body.search(holds) !== -1) return false
+  return status === 404 || status === 410 || body.search(gone) !== -1
 }
 
 export type SharedFetcher = {
   /** A fetcher that reads only the host of `sourceUrl`. */
   forSource(sourceUrl: string): Fetcher
+  /** One that reads only pictures, from the host of `sourceUrl`. A stand-in fetcher may leave it out. */
+  imagesFor?(sourceUrl: string): ImageFetcher
 }
 
 export function createFetcher(options: FetcherOptions): SharedFetcher {
@@ -117,21 +154,28 @@ export function createFetcher(options: FetcherOptions): SharedFetcher {
   const backoffMs = options.backoffMs ?? 2_000
   const maxBytes = options.maxBytes ?? 5_000_000
   const headers = { 'user-agent': userAgent(options.version), accept: 'text/html,application/json;q=0.9,*/*;q=0.5' }
+  const imageHeaders = { ...headers, accept: 'image/jpeg,image/*;q=0.8' }
   const lastRequestAt = new Map<string, number>()
   const robotsCache = new Map<string, { robots: Robots; at: number }>()
 
+  /** The time between two requests to a host: the default, or its robots file's crawl delay when that is longer. */
+  function spacingFor(host: string): number {
+    const delay = robotsCache.get(host)?.robots.crawlDelaySeconds ?? null
+    return delay === null ? spacing : Math.max(spacing, Math.ceil(delay * 1000))
+  }
+
   /** One HTTP request, spaced from the last one to its host, with retries on network errors only. */
-  async function request(url: URL): Promise<Response> {
+  async function request(url: URL, asking: Record<string, string> = headers): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       const last = lastRequestAt.get(url.host)
       if (last !== undefined) {
-        const wait = last + spacing - options.now().getTime()
+        const wait = last + spacingFor(url.host) - options.now().getTime()
         if (wait > 0) await sleep(wait)
       }
       lastRequestAt.set(url.host, options.now().getTime())
       try {
         return await transport(url.href, {
-          headers,
+          headers: asking,
           redirect: 'manual',
           credentials: 'omit',
           signal: AbortSignal.timeout(timeoutMs),
@@ -152,8 +196,8 @@ export function createFetcher(options: FetcherOptions): SharedFetcher {
     if (url.host !== host) throw new FetchFailed('other-host')
   }
 
-  /** Throws SourceBlocked for a "no" answer. `holds` is what the page's content looks like, if the caller said. */
-  async function refuseNo(res: Response, holds?: RegExp): Promise<string> {
+  /** Throws SourceBlocked for a "no" answer before any of its body is read: 401, 403, 429, or too large. */
+  async function refuseStatus(res: Response): Promise<void> {
     if (res.status === 403 || res.status === 401) {
       await res.body?.cancel()
       throw new SourceBlocked('http-403')
@@ -167,14 +211,25 @@ export function createFetcher(options: FetcherOptions): SharedFetcher {
       await res.body?.cancel()
       throw new FetchFailed('too-large')
     }
-    const body = await readCapped(res)
-    if (isChallenge(res.headers, body, holds)) throw new SourceBlocked('challenge')
+  }
+
+  /**
+   * Throws SourceBlocked for a "no" answer, and FetchFailed('gone') for the site's own word that
+   * the thing asked for is gone, when the caller said what that looks like (`look.gone`).
+   */
+  async function refuseNo(res: Response, look: GetOptions = {}): Promise<string> {
+    await refuseStatus(res)
+    const body = new TextDecoder().decode(await readCapped(res))
+    if (look.gone !== undefined && challengeSign(res.headers, body) !== 'challenge') {
+      if (saysGone(res.status, body, look.gone, look.holds)) throw new FetchFailed('gone')
+    }
+    if (isChallenge(res.headers, body, look.holds)) throw new SourceBlocked('challenge')
     return body
   }
 
   /** Reads a body, stopping as soon as it passes the size cap. */
-  async function readCapped(res: Response): Promise<string> {
-    if (res.body === null) return ''
+  async function readCapped(res: Response): Promise<Uint8Array<ArrayBuffer>> {
+    if (res.body === null) return new Uint8Array(0)
     const reader = res.body.getReader()
     const chunks: Uint8Array[] = []
     let total = 0
@@ -193,16 +248,21 @@ export function createFetcher(options: FetcherOptions): SharedFetcher {
       if (error instanceof FetchFailed) throw error
       throw new FetchFailed(error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network')
     }
-    return new TextDecoder().decode(Buffer.concat(chunks))
+    return new Uint8Array(Buffer.concat(chunks))
   }
 
   /** GETs `start`, following only same-host https redirects. */
-  async function getFollowing(start: URL, host: string, beforeEach: (url: URL) => Promise<void>) {
+  async function getFollowing(
+    start: URL,
+    host: string,
+    beforeEach: (url: URL) => Promise<void>,
+    asking: Record<string, string> = headers,
+  ) {
     let url = start
     for (let hop = 0; ; hop++) {
       checkUrl(url, host)
       await beforeEach(url)
-      const res = await request(url)
+      const res = await request(url, asking)
       if (res.status >= 300 && res.status < 400 && res.headers.has('location')) {
         await res.body?.cancel()
         if (hop >= MAX_REDIRECTS) throw new FetchFailed('too-many-redirects')
@@ -245,6 +305,14 @@ export function createFetcher(options: FetcherOptions): SharedFetcher {
     return robots
   }
 
+  /** Throws unless the host's robots file allows this address, at a pace a read can keep. */
+  async function obeyRobots(host: string, url: URL): Promise<void> {
+    const robots = await robotsFor(host)
+    if (!isAllowed(robots, url.pathname + url.search)) throw new SourceBlocked('robots')
+    // A pace the site asks for is kept; one longer than a read can afford is not waited out.
+    if ((robots.crawlDelaySeconds ?? 0) * 1000 > MAX_CRAWL_DELAY_MS) throw new FetchFailed('crawl-delay-too-long')
+  }
+
   return {
     forSource(sourceUrl: string): Fetcher {
       const source = new URL(sourceUrl)
@@ -261,15 +329,67 @@ export function createFetcher(options: FetcherOptions): SharedFetcher {
             } catch {
               throw new FetchFailed('bad-url')
             }
-            const checkRobots = async (u: URL) => {
-              if (!isAllowed(await robotsFor(host), u.pathname + u.search)) throw new SourceBlocked('robots')
-            }
+            const checkRobots = (u: URL) => obeyRobots(host, u)
             const { url: final, res } = await getFollowing(url, host, checkRobots)
-            const body = await refuseNo(res, getOptions.holds)
+            const body = await refuseNo(res, getOptions)
             if (res.status < 200 || res.status >= 300) throw new FetchFailed(`http-${res.status}`)
             // An empty answer (a 202 or 204, say) is never a full read of anything.
             if (body.trim() === '') throw new FetchFailed('empty-page')
             return { url: final.href, status: res.status, contentType: res.headers.get('content-type') ?? '', body }
+          } catch (error) {
+            if (error instanceof SourceBlocked) blocked = error
+            throw error
+          }
+        },
+      }
+    },
+
+    imagesFor(sourceUrl: string): ImageFetcher {
+      const source = new URL(sourceUrl)
+      if (source.protocol !== 'https:') throw new FetchFailed('not-https')
+      const host = source.host
+      let blocked: SourceBlocked | null = null
+      return {
+        /**
+         * One picture, by the same rules as a page: https, the source's own host, robots, the
+         * spacing, and a "no" (401, 403, 429, a challenge's headers, or a page standing where the
+         * picture should be that reads as a challenge) blocks it. An answer that is not a picture
+         * fails without a block.
+         */
+        async getImage(raw: string): Promise<FetchedImage> {
+          if (blocked !== null) throw blocked
+          try {
+            let url: URL
+            try {
+              url = new URL(raw)
+            } catch {
+              throw new FetchFailed('bad-url')
+            }
+            const checkRobots = (u: URL) => obeyRobots(host, u)
+            const { url: final, res } = await getFollowing(url, host, checkRobots, imageHeaders)
+            await refuseStatus(res)
+            const contentType = res.headers.get('content-type') ?? ''
+            if (!/^image\//i.test(contentType)) {
+              const body = new TextDecoder().decode(await readCapped(res))
+              // A challenge's own sign blocks whatever the status. A captcha widget alone blocks only on
+              // a 2xx: a gone dog's 404 or 410 page loads the site's captcha script for its contact
+              // form, and is the site's word that the picture is gone, not a check (#83).
+              const sign = challengeSign(res.headers, body)
+              const ok = res.status >= 200 && res.status < 300
+              if (sign === 'challenge' || (sign === 'widget' && ok)) throw new SourceBlocked('challenge')
+              throw new FetchFailed(ok ? 'not-an-image' : `http-${res.status}`)
+            }
+            if (CHALLENGE_HEADERS.some((h) => res.headers.get(h) !== null)) {
+              await res.body?.cancel()
+              throw new SourceBlocked('challenge')
+            }
+            if (res.status < 200 || res.status >= 300) {
+              await res.body?.cancel()
+              throw new FetchFailed(`http-${res.status}`)
+            }
+            const bytes = await readCapped(res)
+            if (bytes.byteLength === 0) throw new FetchFailed('empty-image')
+            return { url: final.href, contentType, bytes }
           } catch (error) {
             if (error instanceof SourceBlocked) blocked = error
             throw error

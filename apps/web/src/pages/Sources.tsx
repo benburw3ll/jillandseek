@@ -52,13 +52,14 @@ function statusText(s: Source): string {
 /** Lower case with the accents dropped, so the filter finds a place however it is typed. */
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-/** One source, with the words the filter looks in made plain once. */
-type Entry = { source: Source; named: string; noted: string }
+/** One source, with the words the filter looks in made plain once: its name and place, its notes and its check's note. */
+type Entry = { source: Source; named: string; noted: string; checked: string }
 
 const entryOf = (source: Source): Entry => ({
   source,
   named: plain(`${source.name} ${source.region}`),
   noted: plain(source.notes ?? ''),
+  checked: plain(source.checkNote ?? ''),
 })
 
 const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
@@ -122,6 +123,8 @@ function Registry({ list }: { list: SourceList }) {
   const [query, setQuery] = useState(() => new URLSearchParams(search).get('find') ?? '')
   /** The folds the owner opened or closed since the filter last changed. */
   const [folds, setFolds] = useState<Partial<Record<Folding, boolean>>>({})
+  /** The rows whose check the owner opened or closed since the filter last changed (#81). */
+  const [checks, setChecks] = useState<Readonly<Record<string, boolean>>>({})
   /** Sources the owner cleared on this visit. */
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set())
   const id = useId()
@@ -136,13 +139,13 @@ function Registry({ list }: { list: SourceList }) {
     [list.items],
   )
 
-  // Every word typed must be found in the source's name, the place it covers or its notes.
+  // Every word typed must be found in the source's name, the place it covers, its notes or its check's note.
   const words = plain(query).split(/\s+/).filter(Boolean)
   const filtering = words.length > 0
   const shown = groups.map((g) => ({
     ...g,
     matches: filtering
-      ? g.entries.filter((e) => words.every((w) => e.named.includes(w) || e.noted.includes(w)))
+      ? g.entries.filter((e) => words.every((w) => e.named.includes(w) || e.noted.includes(w) || e.checked.includes(w)))
       : g.entries,
   }))
   const found = shown.reduce((n, g) => n + g.matches.length, 0)
@@ -153,6 +156,7 @@ function Registry({ list }: { list: SourceList }) {
   const filter = (value: string) => {
     setQuery(value)
     setFolds({})
+    setChecks({})
   }
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape' && query !== '') {
@@ -224,20 +228,29 @@ function Registry({ list }: { list: SourceList }) {
                       )}
                     </thead>
                     <tbody>
-                      {rows.map((e, i) => (
-                        <SourceRow
-                          key={e.source.id}
-                          source={e.source}
-                          linkOnly={linkOnly}
-                          // A run of one place's sources names the place brightly once, then dimly.
-                          repeat={linkOnly && i > 0 && rows[i - 1]?.source.region === e.source.region}
-                          // Found by its notes alone: they are shown, so the owner sees why it is here.
-                          why={filtering && !words.every((w) => e.named.includes(w))}
-                          count={list.listingCounts[e.source.id] ?? 0}
-                          cleared={cleared.has(e.source.id)}
-                          onCleared={() => setCleared(new Set([...cleared, e.source.id]))}
-                        />
-                      ))}
+                      {rows.map((e, i) => {
+                        // The words the name and place don't hold: the notes or the check's note found the row.
+                        const rest = filtering ? words.filter((w) => !e.named.includes(w)) : []
+                        // Found by its check's note alone: the check opens, so the owner sees why it is here.
+                        const byCheck = rest.some((w) => !e.noted.includes(w) && e.checked.includes(w))
+                        const checkOpen = checks[e.source.id] ?? byCheck
+                        return (
+                          <SourceRow
+                            key={e.source.id}
+                            source={e.source}
+                            linkOnly={linkOnly}
+                            // A run of one place's sources names the place brightly once, then dimly.
+                            repeat={linkOnly && i > 0 && rows[i - 1]?.source.region === e.source.region}
+                            // Found by its notes: they are shown, so the owner sees why it is here.
+                            why={rest.some((w) => e.noted.includes(w))}
+                            checkOpen={checkOpen}
+                            onToggleCheck={() => setChecks({ ...checks, [e.source.id]: !checkOpen })}
+                            count={list.listingCounts[e.source.id] ?? 0}
+                            cleared={cleared.has(e.source.id)}
+                            onCleared={() => setCleared(new Set([...cleared, e.source.id]))}
+                          />
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -300,6 +313,8 @@ function SourceRow({
   linkOnly,
   repeat,
   why,
+  checkOpen,
+  onToggleCheck,
   count,
   cleared,
   onCleared,
@@ -308,18 +323,36 @@ function SourceRow({
   linkOnly: boolean
   repeat: boolean
   why: boolean
+  checkOpen: boolean
+  onToggleCheck: () => void
   count: number
   cleared: boolean
   onCleared: () => void
 }) {
   const now = cleared ? { ...s, status: 'active' as const } : s
+  const checkId = useId()
   const name = (
     <th scope="row">
-      <a href={s.url} rel="noreferrer noopener" target="_blank" referrerPolicy="no-referrer">
-        {s.name}
-        <span className="visually-hidden"> (opens in a new tab)</span>
-      </a>
+      <div className="source__name">
+        <a href={s.url} rel="noreferrer noopener" target="_blank" referrerPolicy="no-referrer">
+          {s.name}
+          <span className="visually-hidden"> (opens in a new tab)</span>
+        </a>
+        <button
+          type="button"
+          className="text-button source__check-button"
+          aria-expanded={checkOpen}
+          aria-controls={checkId}
+          onClick={onToggleCheck}
+        >
+          <Icon name="chevronRight" size={14} />
+          The check<span className="visually-hidden"> for {s.name}</span>
+        </button>
+      </div>
       {why && s.notes !== null && <p className="source__notes">{s.notes}</p>}
+      <div id={checkId} className="source__check" hidden={!checkOpen}>
+        {checkOpen && <CheckNote source={s} />}
+      </div>
     </th>
   )
   // `data-label` names the column where a narrow screen stacks the row.
@@ -352,6 +385,22 @@ function SourceRow({
         {count}
       </td>
     </tr>
+  )
+}
+
+/**
+ * What the check of a source's site found, and when (#81, ADR-0002 point 2): its robots rules and
+ * terms, and why it is read, captured or only linked to. A source nobody checked says so.
+ */
+function CheckNote({ source: s }: { source: Source }) {
+  if (s.checkedOn === null && s.checkNote === null) return <p>Not checked yet.</p>
+  return (
+    <>
+      <p className="source__check-when">
+        {s.checkedOn === null ? 'Checked, on a day not recorded.' : `Checked ${s.checkedOn}.`}
+      </p>
+      {s.checkNote !== null && <p>{s.checkNote}</p>}
+    </>
   )
 }
 

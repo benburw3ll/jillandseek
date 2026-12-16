@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!-- A made-up page in the frame of a 24PetConnect stray's own page, for a dog taken off the list
+     before its page was read (#83). Every name, address and number here is invented, and the
+     wording is a guess: the site's real answer for a removed dog has not been seen. It is not a
+     copy of any live page. Like the real frame, it loads a captcha script for the contact form. -->
+<html lang="en">
+<head>
+  <meta name="title" content="Example Portal: Animal Details">
+  <title>Example Portal</title>
+  <script src="https://captcha.example.com/recaptcha/api.js?hl=en"></script>
+</head>
+<body>
+  <div class="container main-body">
+    <h2 class="noAnimalHeader">Animal Not Found</h2>
+    <p>The animal you are looking for is no longer listed.</p>
+    <div class="shelterDetailsBoxOuter">
+      <div class="line_Location details"><span class="text_Location details">Example Animal Care &amp; Control</span></div>
+      <div class="line_PhoneNumber details"><span class="text_PhoneNumber details">555-0100</span></div>
+    </div>
+    <form class="contactForm">
+      <div class="g-recaptcha" data-sitekey="made-up"></div>
+    </form>
+  </div>
+</body>
+</html>

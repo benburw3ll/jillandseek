@@ -37,8 +37,9 @@ export function openStore(options: StoreOptions): Store {
     const { from, to } = migrate(db, options.migrations ?? readMigrations(), options.now().toISOString())
     if (to !== from) options.log(`db: migrated schema=${from}->${to}`)
     const repo = createRepository(db, { photosDir: home.photosDir, retention: options.retention })
-    // Listings stored before a town gave a place get one now; the next sweep matches them again.
-    const placed = repo.placeListingsAtTowns()
+    // Listings stored before a town or a postal code gave a place get one now; the next sweep
+    // matches them again.
+    const placed = repo.placeStoredListings()
     if (placed > 0) options.log(`db: placed listings=${placed}`)
     const store: Store = { home, db, repo, schemaVersion: to, close: () => db.close() }
     runPrune(store, options)
@@ -52,7 +53,9 @@ export function openStore(options: StoreOptions): Store {
 /** Runs pruneExpired once and logs counts only. */
 export function runPrune(store: Store, options: Pick<StoreOptions, 'now' | 'log'>): void {
   const r = store.repo.pruneExpired(options.now().toISOString())
-  options.log(`prune: listings=${r.listings} dogs=${r.dogs} photos=${r.photos} photoErrors=${r.photoErrors}`)
+  options.log(
+    `prune: listings=${r.listings} postWords=${r.postWords} dogs=${r.dogs} photos=${r.photos} photoErrors=${r.photoErrors}`,
+  )
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000

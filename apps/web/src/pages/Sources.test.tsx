@@ -128,7 +128,7 @@ describe('Sources', () => {
     fakeApi({ '/api/sources': { items: madeUpRegistry(400) }, '/api/sweeps': { items: [] } })
     renderAt('/sources')
     const automatic = await screen.findByRole('table', { name: 'Sources read automatically' })
-    expect(bodyRows(automatic).map((r) => r.querySelector('th')?.textContent)).toEqual([
+    expect(bodyRows(automatic).map((r) => r.querySelector('th a')?.textContent)).toEqual([
       'Made-up source 0 (opens in a new tab)',
       'Made-up source 1 (opens in a new tab)',
       'Made-up source 2 (opens in a new tab)',
@@ -242,6 +242,51 @@ describe('Sources', () => {
     fireEvent.change(screen.getByLabelText('Find a source'), { target: { value: 'gribbleton' } })
     expect(screen.getByText(/of 400 sources match/)).toBeTruthy()
     expect(counts()).toEqual(['399', '3', '0'])
+  })
+
+  describe('a source’s check (#81)', () => {
+    // jsdom drops the space before a visually hidden part of a name; a browser keeps it.
+    const CHECK_OF_QUUX = /^The check ?for Quux Portal$/
+    const checked = {
+      ...source,
+      id: 'quux-portal',
+      name: 'Quux Portal',
+      url: 'https://quux.example.com/',
+      checkedOn: '2026-01-05',
+      checkNote: 'Robots allow the generic agent. Its terms forbid automated reading without written permission.',
+    }
+
+    it('opens a checked source’s row to its check’s day and note, and an unchecked one to "not checked yet"', async () => {
+      fakeApi({ '/api/sources': { items: [checked, source] }, '/api/sweeps': { items: [] } })
+      renderAt('/sources')
+      fireEvent.click(await screen.findByRole('button', { name: /Link only/ }))
+
+      const open = screen.getByRole('button', { name: CHECK_OF_QUUX })
+      const panel = document.getElementById(open.getAttribute('aria-controls') ?? '') as HTMLElement
+      expect(open.getAttribute('aria-expanded')).toBe('false')
+      expect(panel.hidden).toBe(true)
+      expect(screen.queryByText(/terms forbid automated reading/)).toBeNull()
+      fireEvent.click(open)
+      expect(open.getAttribute('aria-expanded')).toBe('true')
+      expect(panel.hidden).toBe(false)
+      expect(within(panel).getByText('Checked 2026-01-05.')).toBeTruthy()
+      expect(within(panel).getByText(checked.checkNote)).toBeTruthy()
+      fireEvent.click(open)
+      expect(panel.hidden).toBe(true)
+
+      fireEvent.click(screen.getByRole('button', { name: /^The check ?for Zorbulon County Shelter$/ }))
+      expect(screen.getByText(/not checked yet/i)).toBeTruthy()
+    })
+
+    it('finds a source by a word in its check’s note, and opens the check to show why', async () => {
+      fakeApi({ '/api/sources': { items: [...madeUpRegistry(60), checked] }, '/api/sweeps': { items: [] } })
+      renderAt('/sources')
+      fireEvent.change(await screen.findByLabelText('Find a source'), { target: { value: 'written permission' } })
+      expect(screen.getByText('1 of 61 source matches.')).toBeTruthy()
+      expect(bodyRows().map((r) => r.querySelector('th a')?.textContent)).toEqual(['Quux Portal (opens in a new tab)'])
+      expect(screen.getByRole('button', { name: CHECK_OF_QUUX }).getAttribute('aria-expanded')).toBe('true')
+      expect(screen.getByText(checked.checkNote)).toBeTruthy()
+    })
   })
 
   it('starts filtered when a dog’s results link to it with a town to find (#95)', async () => {

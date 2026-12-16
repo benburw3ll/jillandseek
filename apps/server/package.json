@@ -16,6 +16,8 @@
     "@jillandseek/core": "workspace:*",
     "@jillandseek/sources": "workspace:*",
     "hono": "4.13.23",
+    "jpeg-js": "0.4.4",
+    "onnxruntime-node": "1.31.1",
     "zod": "4.6.7"
   }
 }

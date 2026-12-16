@@ -1,6 +1,36 @@
 /* The Lost posts page (ADR-0008). Tokens come from styles.css, the listing cards from
    sources-pages.css, and the band and reasons from dog-page.css. */
 
+/* The way to Add a post, and the switch for the pairs across two sites, over the pairs. */
+.lost-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+/* A pair whose two posts are on two sites: the ones nobody has put together yet. Said in words,
+   beside the band, so it never rests on colour alone. */
+.two-sites {
+  --cut: 6px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25em 0.85em 0.2em;
+  background: var(--stroke-tl), var(--stroke-br), none;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  clip-path: var(--clip-tl-br);
+  color: var(--lit);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .lost-groups {
   list-style: none;
   margin: 0 0 var(--space-6);
@@ -27,6 +57,16 @@
   clip-path: var(--clip-tr-bl);
 }
 
+/* The lost post Add a post has just saved: its frame is lit. */
+.lost-group--here {
+  --edge: var(--cyan);
+  scroll-margin-top: calc(var(--header) + var(--space-4));
+}
+
+.lost-group--here:focus {
+  outline: none;
+}
+
 .lost-group__head {
   display: flex;
   flex-wrap: wrap;
@@ -42,6 +82,17 @@
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
+}
+
+/* The focus comes to a heading when what it was on left the page. */
+.lost-group__head:focus,
+.lost-groups-title:focus {
+  outline: none;
+}
+
+.lost-group__head:focus-visible,
+.lost-groups-title:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--lit);
 }
 
 .lost-group__label {

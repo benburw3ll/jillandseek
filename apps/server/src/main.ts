@@ -10,6 +10,7 @@ import { createSdkTransport } from './ai/sdk.ts'
 import { createApp } from './app.ts'
 import { isWritable } from './db/home.ts'
 import { openStore, schedulePrune } from './db/store.ts'
+import { createPhotoPrints } from './photo-prints/service.ts'
 import { HOSTNAME, loadSettings, REPO_ROOT } from './settings.ts'
 import { syncRegistry } from './sweep/registry.ts'
 import { scheduleSweeps } from './sweep/sweep.ts'
@@ -25,8 +26,17 @@ const version = (
 const store = openStore({ home: settings.home, retention: settings.retention, now, log })
 schedulePrune(store, { now, log })
 syncRegistry(store.repo, log)
+// Photo prints (ADR-0011): on once `pnpm photos:setup` has put the model in the data home's cache.
+const prints = createPhotoPrints({ repo: store.repo, cacheDir: store.home.cacheDir, now, log })
+void prints
+  .model()
+  .then(async (model) => {
+    if (model === null) return log('photo-prints: off code=no-model')
+    log(`photo-prints: dogPhotos made=${await prints.catchUpDogPhotos()}`)
+  })
+  .catch(() => log('photo-prints: failed code=catch-up-error'))
 const sweeps = settings.sweep
-  ? scheduleSweeps({ repo: store.repo, collectors, fetcher: createFetcher({ version, now }), now, log })
+  ? scheduleSweeps({ repo: store.repo, collectors, fetcher: createFetcher({ version, now }), now, log, prints })
   : null
 if (sweeps === null) log('sweep: off')
 
@@ -50,6 +60,7 @@ log(
 const app = createApp({
   repo: store.repo,
   ai,
+  prints,
   now,
   version,
   schemaVersion: store.schemaVersion,

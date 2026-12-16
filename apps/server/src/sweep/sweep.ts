@@ -9,6 +9,9 @@ import {
   SourceBlocked,
 } from '@jillandseek/sources'
 import type { Repository } from '../db/repository.ts'
+import type { PhotoPrints } from '../photo-prints/service.ts'
+import { blockHost, PASSING_FAILURE } from './block.ts'
+import { readListingPhotos } from './photos.ts'
 
 // The sweep (ADR-0002, ADR-0005): one run of the collectors over the automatic sources that are
 // due. It records each read's start before it fetches, so a crash still counts the read; it
@@ -25,9 +28,18 @@ export type SweepDeps = {
   /** The clock. Every "now" comes from here, so tests can fix it. */
   now: () => Date
   log: (line: string) => void
+  /** Photo prints (ADR-0011). Without it, or without the model, no photo is read. */
+  prints?: PhotoPrints
 }
 
 const MINUTE_MS = 60_000
+
+/**
+ * A dog's own page read this long ago or more is read again while its list still shows the dog
+ * (#109): a pound puts a hurried intake note right later, and the corrected words are the ones a
+ * search should rank on.
+ */
+export const DETAIL_REREAD_MS = 24 * 60 * MINUTE_MS
 
 /** The collectors whose source is automatic, active, names them, and was last read long enough ago. */
 export function dueCollectors(deps: Pick<SweepDeps, 'repo' | 'collectors' | 'now'>): Collector[] {
@@ -80,11 +92,19 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
         const full = invalid === 0 && (collector.isFullRead?.(pages) ?? true)
         // A list that says it holds nothing is believed; a read that merely found nothing is not.
         const empty = full && listed.length === 0 && (collector.saysEmpty?.(pages) ?? false)
-        const details = await readDetails(collector, fetcher, listed, () => deps.repo.detailReadKeys(sourceId))
+        const details = await readDetails(
+          collector,
+          fetcher,
+          listed,
+          () => deps.repo.detailReadTimes(sourceId),
+          deps.now().getTime(),
+        )
         const candidates = listed.map((c) => withDetail(c, details.colors.get(c.sourceKey)))
         const r = deps.repo.recordRead(sourceId, candidates, full, deps.now().toISOString(), {
           saysEmpty: empty,
           detailsRead: details.read,
+          ...(collector.sameAnimalsAs !== undefined && { sameAnimalsAs: collector.sameAnimalsAs }),
+          ...(collector.adoptableList === true && { adoptableList: true }),
         })
         counts.sourcesRead++
         counts.listingsSeen += r.seen
@@ -99,18 +119,10 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
         const code = errorCode(error)
         errors.push({ sourceId, code })
         deps.log(`sweep: source=${sourceId} failed code=${code} ms=${Date.now() - t0}`)
-        if (error instanceof SourceBlocked) {
-          // A site's "no" is the whole site's (ADR-0002): every source read from that host stops
-          // with this one, and each waits for the owner to clear it.
-          const at = deps.now().toISOString()
-          deps.repo.blockSource(sourceId, error.reason, at)
-          for (const other of deps.repo.listSources()) {
-            if (other.id === sourceId || other.access !== 'automatic' || other.status !== 'active') continue
-            if (hostOf(other.url) !== hostOf(source.url)) continue
-            deps.repo.blockSource(other.id, error.reason, at)
-            deps.log(`sweep: source=${other.id} blocked with=${sourceId}`)
-          }
-        }
+        // A site's "no" is the whole site's (ADR-0002): every source read from that host stops
+        // with this one, and each waits for the owner to clear it.
+        if (error instanceof SourceBlocked)
+          blockHost(deps.repo, source, error.reason, deps.now().toISOString(), deps.log)
       }
     }
   } finally {
@@ -139,6 +151,21 @@ export async function runSweep(deps: SweepDeps): Promise<number | null> {
     } catch {
       deps.log(`sweep: id=${id} pairing failed code=pair-error`)
     }
+    // Last, the listings' first photos for their prints (ADR-0011): at most 20, and a failure
+    // here never touches what the sweep stored, matched or paired.
+    if (deps.prints !== undefined) {
+      const t2 = Date.now()
+      try {
+        const r = await readListingPhotos({ ...deps, prints: deps.prints })
+        if (r !== null) {
+          deps.log(
+            `sweep: id=${id} photos read=${r.read} made=${r.made} repeat=${r.repeat} standIn=${r.standIn} other=${r.other} failed=${r.failed} blocked=${r.blocked} ms=${Date.now() - t2}`,
+          )
+        }
+      } catch {
+        deps.log(`sweep: id=${id} photos failed code=photo-error`)
+      }
+    }
   }
   return id
 }
@@ -147,27 +174,39 @@ type DetailsRead = { read: string[]; failed: number; colors: Map<string, string[
 
 /**
  * Reads the listings' own pages, for a collector whose list cards leave something out (#33), after
- * its list pages and through the same fetcher, which spaces them as it spaces every request. Each
- * listing's page is read once, ever: one whose page was read before (`readBefore`), or whose card
- * already gave a colour, is not asked for. At most MAX_DETAIL_PAGES are asked for in one read and
- * the rest wait for the next. A page that failed in a way a later try can get past (the network,
- * a 5xx) is asked for again on a later read; one that failed for good (a 404, say) counts as read.
- * After MAX_DETAIL_FAILURES in one read the rest wait too. A block throws: the read stops, stores nothing, and the
- * source is blocked, as for a list page.
+ * its list pages and through the same fetcher, which spaces them as it spaces every request. Only
+ * the listings this read saw are asked for, so a dog gone from its list is never read again, and
+ * one whose card already gave a colour is not asked for. A page never read comes first, then one
+ * read DETAIL_REREAD_MS ago or more (`lastRead`), the oldest first (#109); a page read since waits.
+ * At most MAX_DETAIL_PAGES are asked for in one read and the rest wait for the next. A page that
+ * failed in a way a later try can get past (the network, a 5xx) keeps its place for the next read;
+ * one that failed for good (a 404, say) counts as read. After MAX_DETAIL_FAILURES in one read the
+ * rest wait too. A block throws: the read stops, stores nothing, and the source is blocked, as for
+ * a list page.
  */
 async function readDetails(
   collector: Collector,
   fetcher: Fetcher,
   listed: readonly ListingCandidate[],
-  readBefore: () => ReadonlySet<string>,
+  lastRead: () => ReadonlyMap<string, string>,
+  now: number,
 ): Promise<DetailsRead> {
   const result: DetailsRead = { read: [], failed: 0, colors: new Map() }
   if (collector.readDetail === undefined) return result
-  const done = readBefore()
-  const todo = new Map<string, ListingCandidate>()
+  const readAt = lastRead()
+  const unread: [string, ListingCandidate][] = []
+  const stale: { key: string; listing: ListingCandidate; at: number }[] = []
+  const placed = new Set<string>()
   for (const l of listed) {
-    if (!done.has(l.sourceKey) && l.traits.colors.length === 0 && !todo.has(l.sourceKey)) todo.set(l.sourceKey, l)
+    if (l.traits.colors.length > 0 || placed.has(l.sourceKey)) continue
+    placed.add(l.sourceKey)
+    const at = readAt.get(l.sourceKey)
+    if (at === undefined) unread.push([l.sourceKey, l])
+    else if (now - Date.parse(at) >= DETAIL_REREAD_MS) stale.push({ key: l.sourceKey, listing: l, at: Date.parse(at) })
   }
+  // A stable sort: pages read at the same moment keep the list's order.
+  stale.sort((a, b) => a.at - b.at)
+  const todo = [...unread, ...stale.map((s): [string, ListingCandidate] => [s.key, s.listing])]
   let asked = 0
   for (const [key, listing] of todo) {
     if (asked >= MAX_DETAIL_PAGES || result.failed >= MAX_DETAIL_FAILURES) break
@@ -189,23 +228,11 @@ async function readDetails(
   return result
 }
 
-/** The failures a later try can get past: the network's and the server's own. Every other one lasts. */
-const PASSING_FAILURE = /^(network|timeout|robots-unreachable|http-5\d\d)$/
-
 /** A listing with the colour words its own page gave, or as it was when they don't pass the schema. */
 function withDetail(listing: ListingCandidate, colors: string[] | undefined): ListingCandidate {
   if (colors === undefined) return listing
   const parsed = ListingCandidate.safeParse({ ...listing, traits: { ...listing.traits, colors } })
   return parsed.success ? parsed.data : listing
-}
-
-/** A source's host, or null for an address that can't be read as one. */
-function hostOf(url: string): string | null {
-  try {
-    return new URL(url).host
-  } catch {
-    return null
-  }
 }
 
 function errorCode(error: unknown): string {

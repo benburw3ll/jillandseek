@@ -12,5 +12,10 @@ Why Jill and Seek is built the way it is. One file per decision, numbered. An ac
 | [0006](0006-ai.md) | Rules first, with AI behind one capped client later | Accepted (2026-11-26) |
 | [0007](0007-claude-api-photo-fill.md) | The Claude API reads a missing dog's photo into the form, behind the capped client | Accepted (2026-11-28) |
 | [0008](0008-lost-post-pairs.md) | Every lost post is searched against the other listings, as pairs | Accepted (2026-12-07) |
+| [0009](0009-saved-posts.md) | A post the owner pastes, or a look brings back, becomes a listing | Accepted (2026-12-16) |
+| [0010](0010-looks.md) | Claude looks through public lost and found lists when the owner asks | Accepted (2026-12-16) |
+| [0011](0011-photo-prints.md) | A small model on this computer sorts listings by how alike the photos are | Accepted (2026-12-16) |
+| [0012](0012-pair-verdicts.md) | What someone saw when they compared a pair is kept | Accepted (2026-12-16) |
+| [0013](0013-postal-codes.md) | A postal code places a post more closely than its town | Accepted (2026-12-16) |
 
 A new decision starts as an issue filed with the ADR issue template, in the milestone of the outcome it binds.

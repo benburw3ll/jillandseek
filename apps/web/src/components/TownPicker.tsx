@@ -1,21 +1,28 @@
-import { TOWNS, townKey } from '@jillandseek/core'
+import { BORDER_TOWNS, TOWNS, townKey } from '@jillandseek/core'
 import { type KeyboardEvent, useId, useMemo, useState } from 'react'
 
-// The town field (#62): a text field with its own list of matching Minnesota towns under it, in
+// The town field (#62): a text field with its own list of matching towns under it, Minnesota's
+// first and then the ones over its border, with their state (#103), in
 // place of the browser's datalist, which can't be styled. It follows the ARIA combobox pattern:
 // the field keeps the focus, the arrow keys move through the list, Enter picks, Escape closes.
 // The towns come from the local table, so nothing is looked up anywhere.
 
 const MOST = 8
-const KEYED = TOWNS.map((t) => ({ name: t.name, key: townKey(t.name) }))
+const keyed = (towns: typeof TOWNS) => towns.map((t) => ({ name: t.name, key: townKey(t.name) }))
+const KEYED = keyed(TOWNS)
+const KEYED_OVER = keyed(BORDER_TOWNS)
 
-/** The towns that start with what was typed, then the ones that hold it, at most eight. */
+/** Of these towns, the ones that start with what was typed, then the ones that hold it. */
+function within(towns: typeof KEYED, key: string) {
+  const starts = towns.filter((t) => t.key.startsWith(key))
+  return [...starts, ...towns.filter((t) => !t.key.startsWith(key) && t.key.includes(key))]
+}
+
+/** Minnesota's towns that match what was typed, then the ones over its border, at most eight. */
 export function matchTowns(typed: string): string[] {
   const key = townKey(typed)
   if (key === '') return []
-  const starts = KEYED.filter((t) => t.key.startsWith(key))
-  const holds = starts.length >= MOST ? [] : KEYED.filter((t) => !t.key.startsWith(key) && t.key.includes(key))
-  return [...starts, ...holds].slice(0, MOST).map((t) => t.name)
+  return [...within(KEYED, key), ...within(KEYED_OVER, key)].slice(0, MOST).map((t) => t.name)
 }
 
 export function TownPicker({

@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon.tsx'
 import { ComparePhotos, PhotoPair } from '../components/PhotoPair.tsx'
 import { useLoad } from '../useLoad.ts'
 import { ListingCard } from './ListingCard.tsx'
+import { useDogPhotoSort } from './PhotoSort.tsx'
 import { TownNote } from './TownNote.tsx'
 import './sources-pages.css'
 import './dog-page.css'
@@ -134,6 +135,7 @@ export function DogResults({ id, embedded = false }: { id: number; embedded?: bo
   const data = load.state === 'ready' ? load.data : null
   const shownDog = dog ?? data?.dog ?? null
   const shown = matches ?? data?.matches ?? null
+  const photoSort = useDogPhotoSort(id, shown?.ranAt)
   const sources = data?.sources ?? null
   const names: Record<string, string> = Object.fromEntries((sources ?? []).map((s) => [s.id, s.name]))
 
@@ -178,7 +180,10 @@ export function DogResults({ id, embedded = false }: { id: number; embedded?: bo
   const name = shownDog.label ?? `Dog ${shownDog.id}`
   const t = shownDog.traits
   const traits = [t.breeds.join(', '), t.colors.join(', '), t.size, t.sex, t.age].filter((v) => v && v !== 'unknown')
-  const ranked = shown.items.filter((i) => i.match.setAsideReason === null)
+  const ranked = photoSort.sorted(
+    shown.items.filter((i) => i.match.setAsideReason === null),
+    (i) => i.listing.id,
+  )
   const setAside = shown.items.filter((i) => i.match.setAsideReason !== null)
   const isNew = (l: Listing) => lastVisit !== null && l.firstSeenAt > lastVisit
   const dogPhotos = shownDog.photos.map((p) => photoUrl(shownDog.id, p))
@@ -241,6 +246,7 @@ export function DogResults({ id, embedded = false }: { id: number; embedded?: bo
         <>
           <Section className="section-title">Ranked listings ({ranked.length})</Section>
           <TownNote dog={shownDog} listings={shown.items.map((i) => i.listing)} sources={sources} />
+          {photoSort.control}
           {ranked.length === 0 ? (
             <p>Every listing so far is set aside below.</p>
           ) : (

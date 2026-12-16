@@ -80,7 +80,13 @@ export function dogsRoutes(deps: RouteDeps & { log: Log }) {
         if (id === null) return jsonError(c, 404, 'not-found')
         const bytes = new Uint8Array(await c.req.arrayBuffer())
         const result = deps.repo.addPhoto(id, bytes, now())
-        if (result.ok) return c.json(result.dog, 201)
+        if (result.ok) {
+          // Its print (ADR-0011), when the model is set up. The photo is saved whatever comes of it.
+          await deps.prints
+            ?.printDogPhoto(id, result.name, bytes)
+            .catch(() => deps.log(`photo-prints: dog=${id} code=print-error`))
+          return c.json(result.dog, 201)
+        }
         if (result.error === 'not-found') return jsonError(c, 404, 'not-found')
         if (result.error === 'not-an-image') return jsonError(c, 415, 'not-an-image')
         return jsonError(c, 409, 'too-many-photos')

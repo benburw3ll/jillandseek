@@ -15,7 +15,8 @@ import {
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'wouter'
 import { fetchAiState, photoReadError, readPhotoTraits } from '../api/ai.ts'
-import { createDog, photoUrl, removePhoto, updateDog, uploadPhoto } from '../api/dogs.ts'
+import { createDog, photoUrl, removePhoto, updateDog } from '../api/dogs.ts'
+import { uploadPhotoWithPrint } from '../api/photoPrints.ts'
 import { Choice } from '../components/Choice.tsx'
 import { DayPicker } from '../components/DayPicker.tsx'
 import { dayOf } from '../components/days.ts'
@@ -369,7 +370,7 @@ export function DogFormView({
       const failed: File[] = []
       for (const file of files) {
         try {
-          saved = await uploadPhoto(saved.id, file)
+          saved = await uploadPhotoWithPrint(saved.id, file)
         } catch {
           failed.push(file)
         }

@@ -1,11 +1,13 @@
 import { Redirect, Route, Switch } from 'wouter'
 import { Layout } from './Layout.tsx'
+import { AddPost } from './pages/AddPost.tsx'
 import { DogPage } from './pages/DogPage.tsx'
 import { FindDog } from './pages/FindDog.tsx'
 import { Home } from './pages/Home.tsx'
 import { Listings } from './pages/Listings.tsx'
 import { LostPosts } from './pages/LostPosts.tsx'
 import { NotFound } from './pages/NotFound.tsx'
+import { Sheet } from './pages/Sheet.tsx'
 import { Sources } from './pages/Sources.tsx'
 
 /** The site's routes. Each page is its own file in pages/. */
@@ -24,6 +26,8 @@ export function App() {
         </Route>
         <Route path="/listings" component={Listings} />
         <Route path="/lost-posts" component={LostPosts} />
+        <Route path="/sheet" component={Sheet} />
+        <Route path="/lost-posts/add" component={AddPost} />
         <Route path="/sources" component={Sources} />
         <Route component={NotFound} />
       </Switch>

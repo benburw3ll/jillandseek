@@ -1,5 +1,6 @@
-import type { SourceEntryInput } from '@jillandseek/core'
+import { SAVED_POSTS_SOURCE, type SourceEntryInput } from '@jillandseek/core'
 import { CHECKED_ON, checked20261211, holderNotes } from './checked-2026-12-11.ts'
+import { CHECKED_ON_20261216, ownAddress20261216, siteCheckOf } from './checked-2026-12-16.ts'
 import { found20261127 } from './found-2026-11-27.ts'
 
 // The registry: every source Jill and Seek knows about, read or not (ADR-0002 point 6). Each entry
@@ -47,6 +48,18 @@ function city(id: string, name: string, url: string, robots: string): SourceEntr
 }
 
 const entries: SourceEntryInput[] = [
+  // Posts the owner pastes in, or a look the owner asked for saves (ADR-0009, ADR-0010).
+  {
+    id: SAVED_POSTS_SOURCE,
+    name: 'Saved posts',
+    url: 'https://github.com/benburw3ll/jillandseek/blob/main/docs/adr/0009-saved-posts.md',
+    region: 'Minnesota',
+    listingKinds: ['lost', 'found', 'shelter-stray', 'sighting', 'unknown'],
+    access: 'capture',
+    notes:
+      'Posts from any site a person can read: pasted on the Add a post page, or saved from a look the owner asked for with pnpm posts:save. The app reads nothing for these. A saved post is never swept and never marked gone by a read; it ends when it is marked reunited, deleted, or not looked at again for 90 days.',
+  },
+
   // The cities and shelters.
   {
     id: 'macc-strays',
@@ -57,7 +70,7 @@ const entries: SourceEntryInput[] = [
     access: 'automatic',
     collector: 'macc-strays',
     checkedOn: '2026-12-11',
-    checkNote: `${PETCONNECT} The list is titled "Stray Pets at MACC" and shows 30 animals a page. Every page of it is read in one read, at most once every 30 minutes. Since 2026-12-11 each dog's own page is read too, for the colour its card leaves out (#33): once per dog, never again, and at most 20 pages in one read. A dog's page answered a plain request in full. It loads a captcha script and carries no captcha in its own HTML, so the fetcher reads it only when the page holds the dog's description; a page without it is taken for a bot check and blocks the source.`,
+    checkNote: `${PETCONNECT} The list is titled "Stray Pets at MACC" and shows 30 animals a page. Every page of it is read in one read, at most once every 30 minutes. Since 2026-12-11 each dog's own page is read too, for the colour its card leaves out (#33). Since 2026-12-16 a dog's page is read again once a day while the list still shows the dog, since a pound puts a hurried intake note right later (#109): a page never read comes first, then the one read longest ago, at most 20 pages in one read, and never the page of a dog gone from the list. A dog's page answered a plain request in full. It loads a captcha script and carries no captcha in its own HTML, so the fetcher reads it only when the page holds the dog's description; a page without it is taken for a bot check and blocks the source.`,
     notes:
       'The stray list on 24PetConnect. First checked on 2026-11-26, when only its first page was read; a list longer than 30 dogs was then never read whole.',
   },
@@ -86,6 +99,19 @@ const entries: SourceEntryInput[] = [
     checkNote: `${PETCONNECT} The list of lost reports filed with the shelter. On the check day it answered with an empty list ("0 - 0 of 0"), so the shape of its cards is taken from the found list's and was not seen. Read whole, at most once every 30 minutes, and no report's own page.`,
     notes:
       "The first source of lost posts that may be read (ADR-0008). It is the shelter's own list only: the site-wide search for lost reports is a script's request, and is not read.",
+  },
+  {
+    id: 'macc-adoptable',
+    name: 'Minneapolis Animal Care and Control: adoptable dogs',
+    url: 'https://24petconnect.com/MACCAdoptablePets?at=DOG',
+    region: 'Minneapolis',
+    listingKinds: ['shelter-stray', 'unknown'],
+    access: 'automatic',
+    collector: 'macc-adoptable',
+    checkedOn: '2026-12-16',
+    checkNote: `${PETCONNECT} Read again on 2026-12-16 for this list: the robots file still answered 404 and the terms were as for the three lists above. The list is titled for the shelter's adoptable pets and has the stray list's cards, with a photo, a kennel and the pre-adoption state. Read whole, at most once every 30 minutes, and no dog's own page (#102).`,
+    notes:
+      "Many of its dogs are strays still in their hold, under the same animal numbers as on the stray list: such a dog stays the stray list's one listing, which gains this list's photo and says an adopter may be waiting. A dog only here is a stray only when its card says so, and otherwise of unknown kind.",
   },
   {
     id: 'animal-humane-society',
@@ -306,4 +332,14 @@ function withCheck(entry: SourceEntryInput): SourceEntryInput {
   return { ...entry, ...check, checkedOn: CHECKED_ON }
 }
 
-export const registryEntries: SourceEntryInput[] = entries.map(withCheck)
+/** An entry with what the look of 2026-12-16 found about its site laid over it, where it found something. */
+function withSiteCheck(found: SourceEntryInput): SourceEntryInput {
+  const url = ownAddress20261216[found.id]
+  const entry = url === undefined ? found : { ...found, url }
+  const check = siteCheckOf(entry.url)
+  if (check === undefined) return entry
+  const checkNote = check.replace ? check.checkNote : [entry.checkNote, check.checkNote].filter(Boolean).join(' ')
+  return { ...entry, checkNote, checkedOn: CHECKED_ON_20261216 }
+}
+
+export const registryEntries: SourceEntryInput[] = entries.map(withCheck).map(withSiteCheck)

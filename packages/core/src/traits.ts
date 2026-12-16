@@ -27,8 +27,8 @@ export type Traits = z.infer<typeof Traits>
 /** Traits with nothing known. */
 export const unknownTraits = (): Traits => ({ breeds: [], colors: [], size: 'unknown', sex: 'unknown', age: 'unknown' })
 
-/** How exactly a place is known. */
-export const PlacePrecision = z.enum(['point', 'town', 'county', 'unknown'])
+/** How exactly a place is known: `zip` is the middle of a postal code (ADR-0013). */
+export const PlacePrecision = z.enum(['point', 'zip', 'town', 'county', 'unknown'])
 export type PlacePrecision = z.infer<typeof PlacePrecision>
 
 export const Latitude = z.number().min(-90).max(90)

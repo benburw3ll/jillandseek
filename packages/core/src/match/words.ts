@@ -308,6 +308,14 @@ function familiesOf(part: string): { families: string[]; phrases: number } {
   return { families, phrases }
 }
 
+/** The most words a breed phrase the tables hold runs to. */
+export const MAX_BREED_PHRASE = MAX_PHRASE
+
+/** Whether the tables hold this phrase (lower case, words joined by one space) as a breed or a cross. */
+export function isBreedPhrase(phrase: string): boolean {
+  return BREED_LOOKUP.has(key(phrase))
+}
+
 /** The breed families a post's breed words name, and whether it says mix. Unknown words add nothing. */
 export function readBreeds(words: readonly string[]): BreedRead {
   const families = new Set<string>()
@@ -393,6 +401,11 @@ for (const [family, words] of Object.entries(COLOR_FAMILIES)) {
   for (const w of words) COLOR_LOOKUP.set(w, [...(COLOR_LOOKUP.get(w) ?? []), family])
 }
 
+/** Whether the tables hold this phrase (lower case, words joined by one space) as a colour. */
+export function isColorPhrase(phrase: string): boolean {
+  return COLOR_LOOKUP.has(phrase)
+}
+
 const cleanColor = (word: string) =>
   word
     .toLowerCase()
@@ -400,19 +413,68 @@ const cleanColor = (word: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-/** The colour families a post's colour words name. "black and white" names black and white. */
-export function readColors(words: readonly string[]): Set<string> {
-  const families = new Set<string>()
+/** The colour words a post's words name, each as the tables hold it: a whole phrase, or its parts. */
+function colorWordsOf(words: readonly string[]): string[] {
+  const out: string[] = []
   for (const raw of words) {
     const word = cleanColor(raw.replace(/&/g, ' and '))
-    const whole = COLOR_LOOKUP.get(word)
-    if (whole !== undefined) {
-      for (const f of whole) families.add(f)
+    if (COLOR_LOOKUP.has(word)) {
+      out.push(word)
       continue
     }
-    for (const part of word.split(/\s*(?:\/|,| and | with )\s*|\s+/)) {
-      for (const f of COLOR_LOOKUP.get(part) ?? []) families.add(f)
-    }
+    for (const part of word.split(/\s*(?:\/|,| and | with )\s*|\s+/)) if (COLOR_LOOKUP.has(part)) out.push(part)
   }
-  return families
+  return out
+}
+
+/** The colour families a post's colour words name. "black and white" names black and white. */
+export function readColors(words: readonly string[]): Set<string> {
+  return new Set(colorWordsOf(words).flatMap((w) => COLOR_LOOKUP.get(w) ?? []))
+}
+
+/**
+ * Colour words that light or a photo can swap (#110): one coat said two ways by two people. A pair
+ * whose colours share no family, and whose shorter description is all answered by a swap, is not
+ * counted against: it adds nothing and takes nothing away, so it never lifts a band (#77).
+ *
+ * Each group was measured on its own on 2026-12-16, on both synthetic sets and on a private copy of
+ * real posts, and kept only if it grew the likely pairs by a tenth at most and hurt no recall:
+ * - fawn, tan or red with grey, silver or blue: kept. The synthetic sets moved by 0.01 likely pairs
+ *   per lost post and not at all in recall or rank, since their posts never say a coat across a
+ *   swap. With a quarter of the grey coats said fawn or tan, it took recall at 5 from 91.4% to
+ *   92.8% (94.2% to 95.7% without the shelter lists). On the real copy it touched 10 kept pairs and
+ *   grew them by 0.9%.
+ * - chocolate or liver with black: dropped. It moved nothing on any of the three, and an owner who
+ *   says chocolate means it against black, the commonest coat.
+ * - cream with white: nothing to add. Cream is a word of the white family, so the two agree in full.
+ * - lilac: no post on the real copy said it, and the tables don't read it, so it is left out.
+ */
+const LIGHT_SWAPS: readonly { a: readonly string[]; b: readonly string[] }[] = [
+  // A dilute coat reads warm under warm light and grey under white light, and a photo's white
+  // balance swaps them too.
+  { a: ['fawn', 'tan', 'red'], b: ['grey', 'gray', 'silver', 'blue'] },
+]
+
+const swapsOf = (word: string): readonly string[] =>
+  LIGHT_SWAPS.flatMap((g) => (g.a.includes(word) ? g.b : g.b.includes(word) ? g.a : []))
+
+/**
+ * A colour word of `theirs` and one of `mine` that light can swap, when every colour word of the
+ * shorter description has such a partner on the other side; null otherwise. Only asked when the two
+ * share no colour family.
+ */
+export function lightSwapOf(
+  theirs: readonly string[],
+  mine: readonly string[],
+): { theirs: string; mine: string } | null {
+  const t = colorWordsOf(theirs)
+  const m = colorWordsOf(mine)
+  if (t.length === 0 || m.length === 0) return null
+  const [short, long] = readColors(t).size <= readColors(m).size ? [t, m] : [m, t]
+  if (!short.every((w) => swapsOf(w).some((p) => long.includes(p)))) return null
+  for (const w of t) {
+    const partner = m.find((p) => swapsOf(w).includes(p))
+    if (partner !== undefined) return { theirs: w, mine: partner }
+  }
+  return null
 }

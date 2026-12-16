@@ -17,6 +17,19 @@ const MADE_UP_DOMAIN = /(^|\.)(example\.(com|org|net)|example|test|invalid|local
 const PHONE = /(?<![\w.+-])(?:\+?1[-. ]?)?(?:\(\d{3}\)|\d{3})[-. ]?\d{3}[-. ]\d{4}(?![\w-])/g
 /** 555-0100 to 555-0199 are set aside for fiction. */
 const MADE_UP_PHONE = /555[-. ]?01\d\d$/
+/**
+ * A public body's own published number, allowed only on a line that names that body: the pounds
+ * a pair's message names (#106, packages/core/src/message/pounds.ts). Its digits are written here
+ * unsplit, which the phone rule never reads, and no other number, nor one of these on its own, gets by.
+ */
+const PUBLIC_NUMBERS = [
+  { digits: '6126736222', body: /\bMinneapolis Animal Care and Control\b/ },
+  { digits: '6512661100', body: /\bSaint Paul Animal Care and Control\b/ },
+]
+const isPublicNumber = (number, line) => {
+  const digits = number.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')
+  return PUBLIC_NUMBERS.some((p) => p.digits === digits && p.body.test(line))
+}
 
 /** The words of a name long enough to search for. */
 export function nameWords(name) {
@@ -52,7 +65,9 @@ export function scanFile(file, text, ownerNames = []) {
     const found = (kind) => findings.push({ file, line: i + 1, kind })
     if (USER_PATH.test(content)) found('user-path')
     if ([...content.matchAll(EMAIL)].some((m) => !MADE_UP_DOMAIN.test(m[1] ?? ''))) found('email')
-    if ([...content.matchAll(PHONE)].some((m) => !MADE_UP_PHONE.test(m[0]))) found('phone')
+    if ([...content.matchAll(PHONE)].some((m) => !MADE_UP_PHONE.test(m[0]) && !isPublicNumber(m[0], content))) {
+      found('phone')
+    }
     if (names.some((re) => re.test(content))) found('owner-name')
   })
   return findings

@@ -5,15 +5,15 @@
     "dogs": 100,
     "listings": 1739,
     "trueListings": 139,
-    "recallAt5": 0.9209,
+    "recallAt5": 0.9281,
     "recallAt20": 1,
     "medianRank": 2,
-    "otherStrong": 0.47,
-    "otherPossible": 20.87,
+    "otherStrong": 0.69,
+    "otherPossible": 3.51,
     "trueBands": {
-      "strong": 81,
-      "possible": 58,
-      "weak": 0
+      "strong": 89,
+      "possible": 43,
+      "weak": 7
     }
   },
   "baseline": {
@@ -28,5 +28,45 @@
     "otherStrong": null,
     "otherPossible": null,
     "trueBands": null
+  },
+  "metro": {
+    "matcher": {
+      "matcher": "scorePair",
+      "seed": 20261216,
+      "lostPosts": 150,
+      "others": 250,
+      "truePairs": 96,
+      "recallAt5": 0.9271,
+      "recallAt20": 1,
+      "medianRank": 1,
+      "likelyPerLostPost": 4.36,
+      "likelyMedian": 3,
+      "threeOrFewer": 0.5133,
+      "none": 0.0667,
+      "otherStrong": 1.2,
+      "otherPossible": 2.5733,
+      "trueBands": {
+        "strong": 78,
+        "possible": 10,
+        "weak": 8
+      }
+    },
+    "baseline": {
+      "matcher": "newest-first",
+      "seed": 20261216,
+      "lostPosts": 150,
+      "others": 250,
+      "truePairs": 96,
+      "recallAt5": 0.0313,
+      "recallAt20": 0.0729,
+      "medianRank": 134.5,
+      "likelyPerLostPost": null,
+      "likelyMedian": null,
+      "threeOrFewer": null,
+      "none": null,
+      "otherStrong": null,
+      "otherPossible": null,
+      "trueBands": null
+    }
   }
 }

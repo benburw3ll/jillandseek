@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
-import type { SourceEntryInput } from '@jillandseek/core'
+import { POUNDS, type SourceEntryInput } from '@jillandseek/core'
 import { describe, expect, it } from 'vitest'
 import { checkRegistry, collectorIds, registryEntries } from '../index.ts'
 import { CHECKED_ON, checked20261211, holderNotes } from './checked-2026-12-11.ts'
@@ -25,6 +25,11 @@ describe('the registry', () => {
     expect(checkRegistry(registryEntries, collectorIds)).toEqual([])
     expect(registryEntries.length).toBeGreaterThanOrEqual(15)
     for (const e of registryEntries) expect(['automatic', 'capture', 'link']).toContain(e.access)
+  })
+
+  it('names, for every pound a message can give a phone for, a source it holds', () => {
+    const ids = new Set(registryEntries.map((e) => e.id))
+    expect(POUNDS.flatMap((p) => p.sourceIds).filter((id) => !ids.has(id))).toEqual([])
   })
 
   it('holds all seven metro counties and the 10 largest other cities, each with access kind and check date', () => {

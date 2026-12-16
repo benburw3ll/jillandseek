@@ -39,7 +39,9 @@ describe('Home', () => {
     expect(title.textContent).toBe('Find a dog')
     expect(title.getAttribute('data-kicker')).toBe('Mission')
     // The numbers and brackets the styles add are not in the page either.
-    expect(screen.getByRole('navigation', { name: 'Main' }).textContent).toBe('Find a dogListingsLost postsSources')
+    expect(screen.getByRole('navigation', { name: 'Main' }).textContent).toBe(
+      'Find a dogListingsLost postsContact sheetAdd a postSources',
+    )
   })
 
   it("names the day a saved dog was last seen on this computer's clock, not UTC's", async () => {
@@ -73,7 +75,7 @@ describe('Home', () => {
     renderAt('/')
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const names = [...nav.querySelectorAll('a')].map((a) => a.textContent)
-    expect(names).toEqual(['Find a dog', 'Listings', 'Lost posts', 'Sources'])
+    expect(names).toEqual(['Find a dog', 'Listings', 'Lost posts', 'Contact sheet', 'Add a post', 'Sources'])
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Find a dog')
   })
 })

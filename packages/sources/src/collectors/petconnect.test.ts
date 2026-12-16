@@ -2,13 +2,15 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { findTown, ListingCandidate } from '@jillandseek/core'
 import { describe, expect, it } from 'vitest'
-import type { FetchedPage, Fetcher } from '../fetcher/fetcher.ts'
+import { createFetcher, type FetchedPage, type Fetcher, SourceBlocked } from '../fetcher/fetcher.ts'
 import { checkRegistry, collectorIds, registryEntries } from '../index.ts'
+import { MACC_ADOPTABLE_URL, maccAdoptable } from './macc-adoptable.ts'
 import { MACC_FOUND_URL, MACC_LOST_URL, maccFound, maccLost } from './macc-reports.ts'
 import { MACC_STRAYS_URL, maccStrays } from './macc-strays.ts'
 import {
   fetchPetConnectPages,
   isFullPetConnectRead,
+  PET_CONNECT_DETAIL_GONE,
   PET_CONNECT_DETAIL_HOLDS,
   parsePetConnectColors,
   petConnectListUrl,
@@ -133,20 +135,69 @@ describe("a stray's own page", () => {
     expect(maccFound.readDetail).toBeUndefined()
     expect(maccLost.readDetail).toBeUndefined()
     const url = 'https://24petconnect.com/MACCStrayPets/Details/ZZPL/Z900001'
-    const asked: { url: string; holds: RegExp | undefined }[] = []
+    const asked: { url: string; holds: RegExp | undefined; gone: RegExp | undefined }[] = []
     const fetcher: Fetcher = {
       get: async (u, options) => {
-        asked.push({ url: u, holds: options?.holds })
+        asked.push({ url: u, holds: options?.holds, gone: options?.gone })
         return page(u, detail)
       },
     }
     const [listing] = maccStrays.parse(page(MACC_STRAYS_URL, fixture('macc-strays')), READ_AT)
     const candidate = ListingCandidate.parse(listing)
     expect(await maccStrays.readDetail?.(fetcher, candidate)).toEqual({ colors: ['white', 'brindle'] })
-    expect(asked).toEqual([{ url, holds: PET_CONNECT_DETAIL_HOLDS }])
+    expect(asked).toEqual([{ url, holds: PET_CONNECT_DETAIL_HOLDS, gone: PET_CONNECT_DETAIL_GONE }])
     // A listing whose address is not a dog's page asks for nothing.
     expect(await maccStrays.readDetail?.(fetcher, { ...candidate, url: MACC_STRAYS_URL })).toBeNull()
     expect(asked).toHaveLength(1)
+  })
+})
+
+describe("a removed dog's own page (#83)", () => {
+  const gone = fixture('macc-stray-gone')
+  /** The site's frame with its captcha script, and nothing about the dog at all. */
+  const frameOnly = gone.replace(/<h2[^>]*>[^<]*<\/h2>/, '').replace(/<p>[^<]*<\/p>/, '')
+  const [listing] = maccStrays.parse(page(MACC_STRAYS_URL, fixture('macc-strays')), READ_AT)
+  const candidate = ListingCandidate.parse(listing)
+
+  /** The real fetcher over a made-up 24PetConnect: the dog's page answers `answer`, the list a one-dog list. */
+  function site(status: number, body: string, headers: Record<string, string> = {}): Fetcher {
+    const html = (b: string, s: number, h: Record<string, string> = {}) =>
+      new Response(b, { status: s, headers: { 'content-type': 'text/html', ...h } })
+    return createFetcher({
+      version: '9.9.9',
+      now: () => new Date(READ_AT),
+      sleep: async () => {},
+      transport: async (u) => {
+        const path = new URL(u).pathname
+        if (path === '/robots.txt') return new Response('', { status: 404 })
+        return path.includes('/Details/') ? html(body, status, headers) : html(listPage(1, 1, 1), 200)
+      },
+    }).forSource(MACC_STRAYS_URL)
+  }
+
+  it.each([
+    ['a page saying so in the site’s frame, captcha script and all', 200, gone],
+    ['a 404', 404, frameOnly],
+    ['a 410', 410, frameOnly],
+  ])('gives no colour and no block for %s', async (_name, status, body) => {
+    const fetcher = site(status, body)
+    expect(await maccStrays.readDetail?.(fetcher, candidate)).toEqual({ colors: [] })
+    expect((await fetcher.get(MACC_STRAYS_URL)).status).toBe(200)
+  })
+
+  it.each([
+    [
+      'a challenge’s own words',
+      200,
+      gone.replace('<title>Example Portal</title>', '<title>Just a moment...</title>'),
+      {},
+    ],
+    ['a challenge’s header', 404, gone, { 'cf-mitigated': 'challenge' }],
+    ['a captcha and nothing that says the dog is gone', 200, frameOnly, {}],
+  ])('still blocks the site for %s', async (_name, status, body, headers) => {
+    const fetcher = site(status, body, headers)
+    await expect(maccStrays.readDetail?.(fetcher, candidate)).rejects.toBeInstanceOf(SourceBlocked)
+    await expect(fetcher.get(MACC_STRAYS_URL)).rejects.toMatchObject({ reason: 'challenge' })
   })
 })
 
@@ -233,13 +284,48 @@ describe('the macc-lost-reports collector', () => {
   })
 })
 
-describe('the three Minneapolis lists', () => {
+describe('the macc-adoptable collector (#102)', () => {
+  it('reads the made-up fixture: a stray only when the card says so, the pre-adoption state, no stand-in photo', () => {
+    const listings = maccAdoptable
+      .parse(page(MACC_ADOPTABLE_URL, fixture('macc-adoptable')), READ_AT)
+      .map((c) => ListingCandidate.parse(c))
+    expect(listings.map((l) => [l.sourceKey, l.kind, l.adoption])).toEqual([
+      ['Z900001', 'shelter-stray', 'pending'],
+      ['Z900004', 'unknown', 'listed'],
+      ['Z900005', 'shelter-stray', 'listed'],
+    ])
+    expect(listings[0]).toMatchObject({
+      sourceId: 'macc-adoptable',
+      url: 'https://24petconnect.com/MACCAdoptablePets/Details/ZZPL/Z900001',
+      species: 'dog',
+      postedAt: '2026-01-08T12:00:00.000Z',
+      town: null,
+      photoUrls: ['https://24petconnect.com/image/200000001'],
+      traits: { breeds: ['quux hound', 'mix'], size: 'medium', sex: 'female', age: 'young' },
+    })
+    // The site's stand-in for a dog with no photo is no photo.
+    expect(listings[2]?.photoUrls).toEqual([])
+    expect(maccAdoptable).toMatchObject({ sameAnimalsAs: 'macc-strays', adoptableList: true })
+    expect(maccAdoptable.readDetail).toBeUndefined()
+    expect(maccStrays.sameAnimalsAs).toBe('macc-adoptable')
+  })
+
+  it('passes on a card whose number it cannot read as a listing the schema refuses', () => {
+    const body = fixture('macc-adoptable').replace(/ id="Result_Z900004" onclick="[^"]*"/, '')
+    const read = maccAdoptable.parse(page(MACC_ADOPTABLE_URL, body), READ_AT)
+    expect(read.map((c) => ListingCandidate.safeParse(c).success)).toEqual([true, false, true])
+    expect(isFullPetConnectRead([page(MACC_ADOPTABLE_URL, body)])).toBe(false)
+  })
+})
+
+describe('the four Minneapolis lists', () => {
   it('are registered with checked, automatic registry entries, each read at most every 30 minutes', () => {
-    for (const collector of [maccStrays, maccFound, maccLost]) {
+    for (const collector of [maccStrays, maccFound, maccLost, maccAdoptable]) {
       expect(collectorIds).toContain(collector.id)
       expect(collector.minIntervalMinutes).toBeGreaterThanOrEqual(30)
       const entry = registryEntries.find((e) => e.id === collector.sourceId)
-      expect(entry).toMatchObject({ access: 'automatic', collector: collector.id, checkedOn: '2026-12-11' })
+      expect(entry).toMatchObject({ access: 'automatic', collector: collector.id })
+      expect(entry?.checkedOn).toMatch(/^2026-12-1[16]$/)
       expect(entry?.checkNote).toMatch(/robots/)
       expect(entry?.checkNote).toMatch(/terms/)
       expect(new URL(entry?.url ?? '').host).toBe('24petconnect.com')

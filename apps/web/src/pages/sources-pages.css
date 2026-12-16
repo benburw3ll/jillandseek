@@ -512,6 +512,28 @@
   font-weight: 400;
 }
 
+/* A source's name, with the button that opens its check beside it, or under it when the name is
+   long (#81). The mark turns when the check is open. */
+.source__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+.source__check-button {
+  min-height: 1.75rem;
+  font-size: 0.6875rem;
+}
+
+.source__check-button svg {
+  transition: transform var(--quick) ease;
+}
+
+.source__check-button[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
 .source__status {
   color: var(--text-soft);
 }
@@ -536,6 +558,32 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* The check: its day as a readout, then what it found, behind a lit rule. */
+.source__check {
+  max-width: 40rem;
+  margin: var(--space-2) 0 var(--space-1);
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  box-shadow: inset 2px 0 0 var(--line-strong);
+  color: var(--text-soft);
+  font-size: var(--size-small);
+  font-weight: 400;
+}
+
+.source__check p {
+  margin: 0 0 var(--space-1);
+}
+
+.source__check p:last-child {
+  margin-bottom: 0;
+}
+
+.source__check-when {
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
 }
 
 @media (max-width: 40rem) {

@@ -174,7 +174,7 @@ describe('listings', () => {
     repo.syncSources([source])
     const blank = { breeds: ['zorbulon hound'], colors: [] }
     repo.recordRead(source.id, [candidate('Z-1', { traits: blank }), candidate('Z-2')], false, at(1))
-    expect(repo.detailReadKeys(source.id)).toEqual(new Set())
+    expect(repo.detailReadTimes(source.id)).toEqual(new Map())
     // Z-1's own page was read in this read, and gave a colour.
     repo.recordRead(
       source.id,
@@ -185,7 +185,7 @@ describe('listings', () => {
         detailsRead: ['Z-1'],
       },
     )
-    expect(repo.detailReadKeys(source.id)).toEqual(new Set(['Z-1']))
+    expect(repo.detailReadTimes(source.id)).toEqual(new Map([['Z-1', at(2)]]))
     const later = repo.recordRead(
       source.id,
       [candidate('Z-1', { traits: blank }), candidate('Z-2', { traits: blank })],
@@ -248,7 +248,31 @@ describe('listings', () => {
     expect(placed?.placePrecision).toBe('town')
     expect(repo.getListing(oldId)).toMatchObject({ lat: placed?.lat, lon: placed?.lon, placePrecision: 'town' })
     expect(repo.getListing(unknownId)).toMatchObject({ lat: null, lon: null, placePrecision: 'unknown' })
-    expect(repo.placeListingsAtTowns()).toBe(0)
+    expect(repo.placeStoredListings()).toBe(0)
+  })
+
+  it('moves a stored listing from its town to its postal code when the data home opens, and no other (#107)', () => {
+    const home = tempHome()
+    const first = open(home)
+    first.repo.syncSources([source])
+    const put = (key: string, extra: Parameters<typeof candidate>[1]) =>
+      first.repo.upsertListing(candidate(key, { town: 'Minneapolis', ...extra }), at(1)).id
+    const coded = put('Z-1', { placeText: 'Made-up Ave N, Minneapolis MN 55412' })
+    const codeless = put('Z-2', { placeText: 'Made-up Ave N' })
+    const given = put('Z-3', { placeText: 'MN 55412', lat: 45.1, lon: -93.1, placePrecision: 'town' })
+    const middle = first.repo.getListing(codeless)
+    // A row as it was stored before a code gave a place.
+    first.db
+      .prepare("UPDATE listings SET lat = ?, lon = ?, place_precision = 'town' WHERE id = ?")
+      .run(middle?.lat ?? 0, middle?.lon ?? 0, coded)
+    first.close()
+    stores.pop()
+    const { repo } = open(home)
+    expect(repo.getListing(coded)).toMatchObject({ placePrecision: 'zip' })
+    expect(repo.getListing(coded)?.lat).not.toBe(middle?.lat)
+    expect(repo.getListing(codeless)).toMatchObject({ lat: middle?.lat, placePrecision: 'town' })
+    expect(repo.getListing(given)).toMatchObject({ lat: 45.1, lon: -93.1, placePrecision: 'town' })
+    expect(repo.placeStoredListings()).toBe(0)
   })
 })
 
@@ -316,7 +340,7 @@ describe('pruneExpired', () => {
 
     // 2026-04-02 is 91 days after 2026-01-01 and 82 after the found dog was marked found.
     const result = repo.pruneExpired('2026-04-02T12:00:00.000Z')
-    expect(result).toEqual({ listings: 1, dogs: 1, photos: 1, photoErrors: 0 })
+    expect(result).toEqual({ listings: 1, postWords: 0, dogs: 1, photos: 1, photoErrors: 0 })
     expect(repo.getListing(old)).toBeNull()
     expect(repo.getListing(recent)).not.toBeNull()
     expect(repo.getDog(foundLong.id)).toBeNull()

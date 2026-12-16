@@ -16,7 +16,7 @@ What is being built now: v1, the version the owner uses first, and whatever usin
 | --- | --- | --- |
 | O7 Find a dog from a photo | Drop a photo on the home screen: the Claude API fills in the dog's traits, and the search runs on one screen | Started |
 | O3 The first sources | A registry of every known source, a sweep on a schedule, and the first Minnesota collectors filling the database | Started |
-| O8 Every lost post is searched | Each lost-dog post Jill and Seek holds is searched against every other listing by itself, and the likely pairs are on one page | Started |
+| O8 Every lost post is searched | Each lost-dog post Jill and Seek holds is searched against every other listing by itself, the likely pairs are on one page, and a contact sheet puts their photos side by side | Started |
 
 ### Advanced
 
@@ -29,7 +29,7 @@ v1.1. Each one builds on O4's matching and waits its turn after v1.
 
 ### Later and parked
 
-None yet. Ideas not yet designed (photo matching, AI second looks, a source-finding agent, the public website, a nonprofit) are draft items on the Project with Version Later, and become outcomes only when the owner picks them.
+None yet. Ideas not yet designed (AI second looks, a source-finding agent, the public website, a nonprofit) are draft items on the Project with Version Later, and become outcomes only when the owner picks them.
 
 ### Done
 
@@ -39,4 +39,4 @@ None yet. Ideas not yet designed (photo matching, AI second looks, a source-find
 | O2 The bare bones | The workspace, its gate, the database, the server and the site's first pages run on the owner's computer | Done |
 | O4 Search for a missing dog | Enter a missing dog and see every collected listing ranked against it, with reasons | Done |
 
-O1 came first: its six ADRs were accepted on 2026-11-26, and nothing is built ahead of the ADR that binds it (AGENTS.md, hard rule 1). O2 to O4 are v1 and were built in order, because each one reads what the one before it stores. O3 stays open while more sources are checked and read. The owner put O7 first on 2026-11-27: it starts with the Claude API's decision record, its capped client and its key, and nothing calls a model before they are in. The owner asked for O8 on 2026-12-07. Its pairing and its page are built first ([ADR-0008](adr/0008-lost-post-pairs.md)), and it stays open until a source of lost posts may be read: the checks of that day found none, and the next step is the owner asking Pet FBI for its permission. O5 and O6 are v1.1: both build on O4's matching.
+O1 came first: its six ADRs were accepted on 2026-11-26, and nothing is built ahead of the ADR that binds it (AGENTS.md, hard rule 1). O2 to O4 are v1 and were built in order, because each one reads what the one before it stores. O3 stays open while more sources are checked and read. The owner put O7 first on 2026-11-27: it starts with the Claude API's decision record, its capped client and its key, and nothing calls a model before they are in. The owner asked for O8 on 2026-12-07. Its pairing and its page are built first ([ADR-0008](adr/0008-lost-post-pairs.md)), and it stayed empty for lack of posts until 2026-12-16, when the owner chose two ways in: posts the owner pastes ([ADR-0009](adr/0009-saved-posts.md)), and a look, where a session reads public lists in a browser when the owner asks ([ADR-0010](adr/0010-looks.md)). The same day added sorting by how alike two photos are, on this computer ([ADR-0011](adr/0011-photo-prints.md)), keeping what someone saw when they compared a pair ([ADR-0012](adr/0012-pair-verdicts.md)), and placing a post by its postal code ([ADR-0013](adr/0013-postal-codes.md)). A source of lost posts the app may read by itself is still wanted, and needs written permission from the places that hold them. O5 and O6 are v1.1: both build on O4's matching.
