@@ -6,14 +6,21 @@ const NAV = [
   { href: '/', label: 'Find a dog' },
   { href: '/listings', label: 'Listings' },
   { href: '/lost-posts', label: 'Lost posts' },
+  { href: '/sheet', label: 'Contact sheet' },
+  { href: '/lost-posts/add', label: 'Add a post' },
   { href: '/sources', label: 'Sources' },
 ]
 
-/** A nav item is current on its own page and the pages under it. A dog's pages belong to Find a dog. */
-const current = (location: string, href: string) =>
+/**
+ * A nav item is current on its own page and the pages under it, unless an item of its own names
+ * that page (Add a post is under Lost posts). A dog's pages belong to Find a dog.
+ */
+const under = (location: string, href: string) =>
   href === '/'
     ? location === '/' || /^\/(find|dogs)(\/|$)/.test(location)
     : location === href || location.startsWith(`${href}/`)
+const current = (location: string, href: string) =>
+  under(location, href) && !NAV.some((item) => item.href.startsWith(`${href}/`) && under(location, item.href))
 
 /** The header with the name and the navigation, around every page, and a one-line foot. */
 export function Layout({ children }: { children: ReactNode }) {

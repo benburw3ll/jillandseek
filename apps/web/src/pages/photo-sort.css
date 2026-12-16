@@ -1,0 +1,15 @@
+/* "Closest photo first" (ADR-0011): the order's choice and its count, above the cards it moves. */
+.photo-sort {
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.photo-sort .field {
+  margin: 0;
+}
+
+.photo-sort__note {
+  margin: var(--space-2) 0 0;
+  max-width: 60ch;
+  color: var(--text-dim);
+  font-size: var(--size-small);
+}

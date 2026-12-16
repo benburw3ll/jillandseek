@@ -1,0 +1,85 @@
+/* Add a post (#90): the dog form's two columns and panels (search.css), with the pasted post in
+   the left column where the dog form keeps its photo. */
+
+/* The paste area starts taller than a note field, and grows with the words like every field. */
+.add-post__paste .field textarea {
+  min-height: 9rem;
+}
+
+.add-post__read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.add-post__read .read-note {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
+/* The post's photo, as its own site serves it. Never tinted: its colours are evidence. */
+.add-post__photo {
+  display: block;
+  width: 100%;
+  max-height: 18rem;
+  margin-top: var(--space-3);
+  object-fit: contain;
+  background: var(--slot);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+
+.add-post__failed {
+  max-width: 48rem;
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+  box-shadow: inset 0 0 0 1px var(--danger-line);
+  background: var(--danger-soft);
+  color: var(--text);
+}
+
+/* What a save did, under a lit rule like the search's results. */
+.add-post__saved {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+  max-width: 48rem;
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+
+.add-post__saved::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 6rem;
+  height: 3px;
+  background: var(--cyan);
+  box-shadow: 0 0 14px var(--glow);
+}
+
+.add-post__saved h2,
+.add-post__saved p {
+  margin: 0;
+}
+
+.add-post__saved:focus {
+  outline: none;
+}
+
+.add-post__matches {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.add-post__matches li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}

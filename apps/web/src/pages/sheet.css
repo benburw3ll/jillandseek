@@ -1,0 +1,379 @@
+/* The contact sheet (#99). Tokens come from styles.css, the band and the reasons from
+   dog-page.css, the switch and the two photos from controls.css, the photo's stand-in from
+   dog-photo.css. Every photo sits whole in its square on a dark ground, never cropped, tinted or
+   filtered: its colours are evidence. */
+
+/* The choice of layout, by lost post or by dog held now (#105). */
+.sheet-by {
+  margin: var(--space-6) 0 0;
+}
+
+.sheet-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  margin: var(--space-6) 0 var(--space-4);
+}
+
+/* What each key does, said on the screen: judging needs no mouse. */
+.sheet-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-4);
+  color: var(--text-dim);
+  font-size: var(--size-small);
+}
+
+.sheet-keys__title {
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.sheet {
+  --lost-width: 12rem;
+  --tile-width: 10rem;
+  list-style: none;
+  margin: 0 0 var(--space-8);
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+/* A row is a frame of glass with two corners cut. Inside it a track scrolls sideways when the
+   candidates run past the edge, and the lost post stays at its left, in view. */
+.sheet-row {
+  --cut: 16px;
+  --edge: var(--line);
+  min-width: 0;
+  background: var(--stroke-tr), var(--stroke-bl), var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: var(--clip-tr-bl);
+}
+
+/* Positioned, so a visually hidden word in a tile is held by the track and never widens the page. */
+.sheet-row__track {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  scroll-padding-left: calc(var(--lost-width) + var(--space-4));
+  scroll-snap-type: x proximity;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.sheet-row__lost {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: var(--lost-width);
+  margin: 0;
+  padding: var(--space-3);
+  border-right: 1px solid var(--line-strong);
+  background:
+    linear-gradient(var(--cyan), var(--cyan)) top left / 2rem 2px no-repeat,
+    linear-gradient(90deg, rgb(13 30 66 / 96%), rgb(8 20 46 / 96%));
+  box-shadow: 8px 0 18px -10px rgb(0 0 0 / 80%);
+}
+
+.sheet-row__candidates {
+  list-style: none;
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3);
+}
+
+.sheet-row__candidates > li {
+  flex: none;
+  width: var(--tile-width);
+  scroll-snap-align: start;
+}
+
+.sheet-row__more {
+  display: grid;
+  place-items: center;
+  padding: var(--space-2);
+  font-size: var(--size-small);
+  text-align: center;
+}
+
+/* A photo's square: the photo whole inside it, or its stand-in. */
+.sheet-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--deep);
+}
+
+.sheet-photo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sheet-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  text-align: left;
+}
+
+.sheet-caption__kind {
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.sheet-caption__kind--lost {
+  color: var(--cyan);
+}
+
+.sheet-caption__title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.sheet-caption__title::first-letter {
+  text-transform: uppercase;
+}
+
+.sheet-caption__meta {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* A held dog's lines (#105): how long and by whom, then an adopter, lit, since time is short. */
+.sheet-caption__held {
+  color: var(--text-soft);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.sheet-caption__urgent {
+  color: var(--lit);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.sheet-caption__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+/* A candidate is a button: a frame that lights when the pointer or the keyboard reaches it. */
+.sheet-tile {
+  --cut: 10px;
+  --edge: var(--line);
+  --fill: rgb(13 30 66 / 30%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-2);
+  border: 0;
+  background: var(--stroke-tl), var(--stroke-br), var(--fill);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: var(--clip-tl-br);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    --edge var(--quick) ease,
+    --fill var(--quick) ease;
+}
+
+.sheet-tile:hover {
+  --edge: var(--line-strong);
+  --fill: rgb(18 44 96 / 50%);
+}
+
+/* A strong candidate is lit before the pointer reaches it. */
+.sheet-tile:has(.band--strong) {
+  --edge: var(--line-strong);
+}
+
+/* The keys judge the candidate in focus, so its ring is drawn inside the clip, where it shows. */
+.sheet-tile:focus-visible {
+  --fill: rgb(18 44 96 / 50%);
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--lit);
+}
+
+/* The mark of a candidate on another site than its lost post: the pair nobody has put together. */
+.sheet-elsewhere {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25em 0.6em 0.2em;
+  box-shadow: inset 0 0 0 1px var(--cyan);
+  color: var(--lit);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sheet-elsewhere::before {
+  content: "\2197\00a0" / "";
+  color: var(--cyan);
+}
+
+/* The open candidate, over the sheet. */
+.sheet-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: grid;
+  place-items: start center;
+  padding: var(--space-6) var(--gutter);
+  overflow-y: auto;
+  background: rgb(2 5 11 / 88%);
+  backdrop-filter: blur(6px);
+}
+
+.sheet-viewer__panel {
+  --cut: 20px;
+  --edge: var(--line-strong);
+  width: 100%;
+  max-width: 64rem;
+  padding: var(--space-5);
+  background:
+    var(--stroke-tr),
+    var(--stroke-bl),
+    linear-gradient(var(--cyan), var(--cyan)) top left / 2.5rem 2px no-repeat,
+    var(--pop);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: var(--clip-tr-bl);
+}
+
+.sheet-viewer__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.sheet-viewer__title {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.12em;
+}
+
+.sheet-viewer__marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-3) 0 0;
+}
+
+.sheet-viewer__what {
+  color: var(--text-soft);
+  font-size: var(--size-small);
+}
+
+.sheet-viewer__reasons-title {
+  margin: var(--space-5) 0 var(--space-2);
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.sheet-viewer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0 0 var(--space-4);
+}
+
+.sheet-viewer__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sheet-viewer__steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line-soft);
+}
+
+.sheet-viewer__hint {
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+@media (max-width: 40rem) {
+  .sheet {
+    --lost-width: 8.5rem;
+    --tile-width: 8.5rem;
+  }
+
+  .sheet-caption__title {
+    font-size: 0.9375rem;
+  }
+
+  .sheet-viewer {
+    padding: var(--space-3) var(--space-2);
+  }
+
+  .sheet-viewer__panel {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .sheet-viewer__hint {
+    display: none;
+  }
+}

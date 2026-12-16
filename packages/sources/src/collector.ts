@@ -34,6 +34,14 @@ export type Collector = {
    * `MAX_DETAIL_PAGES` in one read), so `isFullRead` and `saysEmpty` never see a detail page.
    */
   readDetail?(fetcher: Fetcher, listing: ListingCandidate): Promise<ListingDetail | null>
+  /**
+   * The source whose listings name the same animals under the same keys: a shelter's stray list
+   * and its adoptable list (#102). A dog both show is one listing, the stray list's, and a full
+   * read of one never marks gone a dog the other still shows.
+   */
+  sameAnimalsAs?: string
+  /** For a shelter's adoptable list: each dog it shows says so on its one listing. */
+  adoptableList?: boolean
 }
 
 /** The floor on every collector's interval (ADR-0002 point 3). */

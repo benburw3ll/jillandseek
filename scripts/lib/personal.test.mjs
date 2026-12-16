@@ -33,6 +33,14 @@ describe('scanFile', () => {
     expect(kinds(`call ${['012', '555', '0242'].join('-')}`)).toEqual(['phone'])
   })
 
+  it("allows a pound's public number only on the line that names that pound", () => {
+    const pound = ['612', '673', '6222'].join('-')
+    expect(kinds(`{ name: 'Minneapolis Animal Care and Control', phone: '${pound}' }`)).toEqual([])
+    expect(kinds(`call ${pound}`)).toEqual(['phone'])
+    expect(kinds(`Saint Paul Animal Care and Control, ${pound}`)).toEqual(['phone'])
+    expect(kinds(`Minneapolis Animal Care and Control, ${pound} or ${phone}`)).toEqual(['phone'])
+  })
+
   it('leaves dates, versions and package names alone', () => {
     expect(kinds('2026-11-26T10:00:00.000Z pnpm@12.16.1 @hono/node-server@2.1.11 127.0.0.1:5200')).toEqual([])
   })

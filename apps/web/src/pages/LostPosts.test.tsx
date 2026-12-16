@@ -82,6 +82,24 @@ function fakePairsApi(
   return sent
 }
 
+/**
+ * A fake API that answers by method and address, the query included, and records each request
+ * for the pairs. Sources answer one made-up source; any other address answers 404.
+ */
+function fakeRoutes(routes: Record<string, (body: unknown) => Response | Promise<Response>>) {
+  const sent: string[] = []
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const route = `${init?.method ?? 'GET'} ${String(input)}`
+    if (route.includes(' /api/pairs') && !route.includes('photo-order')) sent.push(route)
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null
+    const answer = routes[route]
+    if (answer) return answer(body)
+    if (route === 'GET /api/sources') return json({ items: [source], listingCounts: {} })
+    return json({ error: { code: 'not-found' } }, 404)
+  })
+  return sent
+}
+
 /** Each lost post's block on the page, in order. */
 const groups = () => screen.queryAllByRole('listitem').filter((li) => li.classList.contains('lost-group'))
 
@@ -166,8 +184,8 @@ describe('the Lost posts page', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual(['Lost 2 km from where this one was taken in', 'Breed: zorbulon hound in both'])
-    // A lost post with three pairs or fewer has no button.
-    expect(within(first).queryByRole('button')).toBeNull()
+    // A lost post with three pairs or fewer has no button that shows the rest.
+    expect(within(first).queryByRole('button', { name: /^Show the other/ })).toBeNull()
 
     const text = container.textContent ?? ''
     expect(text).not.toMatch(/%|0\.8765|0\.41|0\.52|score/i)
@@ -197,6 +215,28 @@ describe('the Lost posts page', () => {
     expect(
       within(pair).getByText('A pair is a ranking, not an identification. Go and see the dog, in person.'),
     ).toBeTruthy()
+  })
+
+  it("says when a paired dog is on a pound's adoptable list, and when an adopter is waiting (#102)", async () => {
+    const onList = (id: number, pending: boolean) => ({
+      ...pairOf(1, id),
+      listing: listing(id, { kind: 'shelter-stray', adoptable: { since: '2026-01-08T18:00:00.000Z', pending } }),
+    })
+    fakePairsApi(list([onList(2, false), onList(3, true), pairOf(1, 4)], 1, { compared: 3, kept: 3 }))
+    renderAt('/lost-posts')
+    const [group] = await waitFor(() => {
+      const found = groups()
+      expect(found).toHaveLength(1)
+      return found
+    })
+    const lines = pairCards(group as HTMLElement).map(
+      (card) => card.querySelector('.listing-card__adoptable')?.textContent,
+    )
+    expect(lines).toEqual([
+      'On the adoptable list since 2026-01-08: an adopter may be waiting. Go and see the dog soon, in person.',
+      'On the adoptable list since 2026-01-08: an adopter is waiting. Go and see the dog soon, in person.',
+      undefined,
+    ])
   })
 
   it('shows a lost post’s best three pairs and a button that shows and hides the rest', async () => {
@@ -243,14 +283,163 @@ describe('the Lost posts page', () => {
     expect(document.activeElement).toBe(button)
   })
 
-  it('says when only the lost posts with the best pairs are shown', async () => {
-    fakePairsApi(list([pairOf(5, 2), pairOf(6, 3)], 9, { compared: 360, kept: 14 }, { pairs: 14, pairedLostPosts: 7 }))
+  it('reaches every lost post a page at a time, and the address keeps the page', async () => {
+    const counts = { pairs: 60, pairedLostPosts: 51 }
+    const run = { compared: 3000, kept: 60 }
+    const sent = fakeRoutes({
+      'GET /api/pairs': () => json({ ...list([pairOf(5, 2)], 60, run, counts), page: { at: 1, of: 2 } }),
+      'GET /api/pairs?page=2': () => json({ ...list([pairOf(6, 3)], 60, run, counts), page: { at: 2, of: 2 } }),
+    })
+    renderAt('/lost-posts?page=2')
+    expect(await screen.findByText('Page 2 of 2')).toBeTruthy()
+    expect(openLinks(groups()[0] as HTMLElement)[0]).toBe('https://board.example.org/lost/L-6')
+    expect(screen.queryByRole('link', { name: 'Next page' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Previous page' }))
+    expect(await screen.findByText('Page 1 of 2')).toBeTruthy()
+    expect(openLinks(groups()[0] as HTMLElement)[0]).toBe('https://board.example.org/lost/L-5')
+    // The new page opens at its list.
+    await waitFor(() => expect(document.activeElement?.id).toBe('lost-posts-list'))
+    expect(screen.getByRole('link', { name: 'Next page' }).getAttribute('href')).toBe('/lost-posts?page=2')
+    expect(sent).toEqual(['GET /api/pairs?page=2', 'GET /api/pairs'])
+  })
+
+  it('offers a message to copy once a pair is called likely, and not before', async () => {
+    const likely = { verdict: 'likely', note: '', decidedAt: RAN }
+    fakeRoutes({
+      'GET /api/pairs': () => json(list([pairOf(5, 2)], 1, { compared: 80, kept: 1 })),
+      'POST /api/pairs/5/2/verdict': () => json(likely),
+    })
     renderAt('/lost-posts')
-    expect(await screen.findByText('7 lost posts have a likely pair, 14 pairs in all.')).toBeTruthy()
+    await screen.findByText('1 lost post has a likely pair, 1 pair in all.')
+    expect(screen.queryByRole('button', { name: 'Write a message' })).toBeNull()
+    const [card] = pairCards(groups()[0] as HTMLElement) as [HTMLElement]
+    fireEvent.click(within(card).getByRole('button', { name: 'Likely' }))
+    fireEvent.click(await within(card).findByRole('button', { name: 'Write a message' }))
+    const both = within(screen.getByRole('region', { name: 'Messages to copy' })).getAllByRole('textbox')
+    expect(both).toHaveLength(2)
+  })
+
+  it('rules a pair out with a note: it leaves at once, the count says so, and a switch shows it again', async () => {
+    const run = { compared: 80, kept: 2 }
+    const ruled = { verdict: 'not-it', note: 'Its eyes are blue', decidedAt: RAN }
+    const items = [pairOf(5, 2), pairOf(5, 3, { band: 'possible', score: 0.41 })]
+    const bodies: unknown[] = []
+    fakeRoutes({
+      'GET /api/pairs': () => json(list(items, 1, run)),
+      'POST /api/pairs/5/2/verdict': (body) => {
+        bodies.push(body)
+        return json(ruled)
+      },
+      'GET /api/pairs?ruledOut=true': () =>
+        json({
+          ...list([items[1] as Item, { ...(items[0] as Item), verdict: ruled } as Item], 1, run, { pairs: 1 }),
+          verdicts: { ruledOut: 1, maybe: 0, likely: 0 },
+        }),
+    })
+    renderAt('/lost-posts')
+    await screen.findByText('1 lost post has a likely pair, 2 pairs in all.')
+    const group = groups()[0] as HTMLElement
+    const [best] = pairCards(group) as [HTMLElement]
+    fireEvent.change(within(best).getByLabelText(/^Note/), { target: { value: 'Its eyes are blue' } })
+    fireEvent.click(within(best).getByRole('button', { name: 'Not this dog' }))
+
+    await waitFor(() => expect(pairCards(group)).toHaveLength(1))
+    expect(bodies).toEqual([{ verdict: 'not-it', note: 'Its eyes are blue' }])
+    expect(screen.getByText('1 lost post has a likely pair, 1 pair in all.')).toBeTruthy()
+    expect(screen.getByText('1 pair is ruled out by eye.')).toBeTruthy()
+    // The focus goes on to the next pair's verdicts.
+    expect(document.activeElement?.id).toBe('verdict-5-3')
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Show ruled-out pairs' }))
+    expect(await screen.findByText('Its eyes are blue')).toBeTruthy()
+    const shown = pairCards(groups()[0] as HTMLElement)
     expect(
-      screen.getByText('Only the 2 lost posts with the best pairs are shown, each with all its pairs.'),
-    ).toBeTruthy()
+      within(shown[1] as HTMLElement)
+        .getByRole('button', { name: 'Not this dog' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
+    expect(within(groups()[0] as HTMLElement).getByText('1 likely pair · 1 ruled out')).toBeTruthy()
+  })
+
+  it('shows the newest answer when an older one comes late, and searches again with the switch as it is', async () => {
+    const run = { compared: 80, kept: 2 }
+    const all = list([pairOf(5, 2), pairOf(6, 3)], 2, run)
+    const crossOnly = list([pairOf(6, 3)], 2, run)
+    let late: (res: Response) => void = () => {}
+    let searched: (res: Response) => void = () => {}
+    let crossAsked = 0
+    const sent = fakeRoutes({
+      'GET /api/pairs': () => json(all),
+      'GET /api/pairs?crossSite=true': () => {
+        crossAsked++
+        return crossAsked === 1 ? new Promise<Response>((resolve) => (late = resolve)) : json(crossOnly)
+      },
+      'POST /api/pairs': () => new Promise<Response>((resolve) => (searched = resolve)),
+    })
+    renderAt('/lost-posts')
+    await screen.findByText('2 lost posts have a likely pair, 2 pairs in all.')
+    const crossSite = screen.getByRole('switch', { name: 'Only pairs across two sites' })
+
+    // On, then off before the first answer: that answer comes last and is not shown.
+    fireEvent.click(crossSite)
+    fireEvent.click(crossSite)
+    await waitFor(() => expect(sent.filter((r) => r === 'GET /api/pairs')).toHaveLength(2))
+    late(json(crossOnly))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect((crossSite as HTMLInputElement).checked).toBe(false)
     expect(groups()).toHaveLength(2)
+    expect(screen.getByText('2 lost posts have a likely pair, 2 pairs in all.')).toBeTruthy()
+
+    // Searching again while the switch is turned on: the fresh pairs are fetched as the switch is now.
+    fireEvent.click(screen.getByRole('button', { name: 'Search again' }))
+    fireEvent.click(crossSite)
+    await screen.findByText('Only the pairs across two sites show: 1 pair under 1 lost post.')
+    searched(json(all))
+    expect(await screen.findByText('The search ran again.')).toBeTruthy()
+    expect(sent.at(-1)).toBe('GET /api/pairs?crossSite=true')
+    expect(groups()).toHaveLength(1)
+  })
+
+  it('sends the focus to the next lost post’s heading after a delete, then to the page’s', async () => {
+    const saved = (id: number) =>
+      listing(id, { sourceId: 'saved-posts', url: `https://board.example.org/lost/${id}`, kind: 'lost' })
+    const item = (lostId: number, otherId: number) => ({ ...pairOf(lostId, otherId), lost: saved(lostId) })
+    const run = { compared: 4, kept: 2 }
+    let held = list([item(5, 2), item(6, 3)], 2, run)
+    fakeRoutes({
+      'GET /api/pairs': () => json(held),
+      'DELETE /api/posts/5': () => {
+        held = list([item(6, 3)], 1, run)
+        return new Response(null, { status: 204 })
+      },
+      'POST /api/posts/6/reunited': () => {
+        held = list([], 0, run)
+        return json({ ...saved(6), reunitedAt: RAN })
+      },
+    })
+    renderAt('/lost-posts')
+    await screen.findByText('2 lost posts have a likely pair, 2 pairs in all.')
+    const first = groups()[0] as HTMLElement
+    fireEvent.click(within(first).getByRole('button', { name: 'Delete this lost post' }))
+    fireEvent.click(within(first).getByRole('button', { name: 'Delete this lost post' }))
+    await waitFor(() => expect(document.activeElement?.id).toBe('lost-post-6'))
+    expect(screen.getByText('The saved post is deleted, with its pairs.')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark reunited this lost post' }))
+    await waitFor(() => expect(document.activeElement?.id).toBe('lost-posts-title'))
+  })
+
+  it('names the list by the order picked: best first, or closest photo first', async () => {
+    fakeRoutes({
+      'GET /api/pairs': () => json(list([pairOf(77, 2), pairOf(77, 3)], 1, { compared: 40, kept: 2 })),
+      'GET /api/pairs/photo-order': () =>
+        json({ offered: true, posts: [{ lostId: 77, order: [3, 2], compared: 2, from: 1 }] }),
+    })
+    renderAt('/lost-posts')
+    expect(await screen.findByRole('list', { name: 'Its likely pairs, best first' })).toBeTruthy()
+    fireEvent.click(await screen.findByRole('radio', { name: 'Closest photo first' }))
+    expect(screen.getByRole('list', { name: 'Its likely pairs, closest photo first' })).toBeTruthy()
   })
 
   it('searches again from its button, disabled while it runs, and shows the new answer', async () => {

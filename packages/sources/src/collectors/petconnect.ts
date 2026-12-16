@@ -1,14 +1,15 @@
 import { type Age, findTown, type ListingCandidateInput, type Sex, type Size } from '@jillandseek/core'
 import { type HTMLElement, parse as parseHtml } from 'node-html-parser'
 import type { Collector, ListingDetail } from '../collector.ts'
-import type { FetchedPage, Fetcher } from '../fetcher/fetcher.ts'
+import { type FetchedPage, type Fetcher, FetchFailed } from '../fetcher/fetcher.ts'
 
 // One reader for 24PetConnect's list pages (#31): a shelter's strays, and the found and lost
 // reports the public files with it. Every list has the same grid of cards, 30 to a page, under a
 // line that counts them ("Animals: 1 - 30 of 34"); the cards differ only in which fields they
 // carry. A list is read whole, page after page, in one read of its source. A stray's card has no
 // colour, so a stray list also reads each dog's own page once, for the colour words (#33); a
-// report's card gives the colour, and its list never asks for a dog's page.
+// report's card gives the colour, and its list never asks for a dog's page. A shelter's adoptable
+// list (#102) shows many of its strays again, under the same animal numbers, with a real photo.
 
 const ORIGIN = 'https://24petconnect.com'
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -21,7 +22,8 @@ export type PetConnectList = {
   id: string
   /** The list's name in its address, as in `/MACCStrayPets`. */
   urlName: string
-  kind: 'shelter-stray' | 'found' | 'lost'
+  /** What the list holds. An adoptable list's dog is a stray only when its card says so. */
+  kind: 'shelter-stray' | 'found' | 'lost' | 'adoptable'
   /**
    * The town the list is for, with its county. A card whose place ends in "<town>, Mn" is put in
    * that town. One that names no town is left unplaced on a stray list, and on a list of the
@@ -29,6 +31,11 @@ export type PetConnectList = {
    * but a report gives a street corner and nothing says which side of the town line it is on.
    */
   home: { town: string; county: string }
+  /**
+   * The list of the same shelter that names the same animals by the same numbers: a dog both
+   * lists show is one listing, the stray list's (#102).
+   */
+  sameAnimalsAs?: string
 }
 
 /** A list page's address. The first page has no index; the next ones start after the cards shown so far. */
@@ -116,7 +123,7 @@ function placeOf(place: string | null, list: PetConnectList): Place {
     const home = named.name === findTown(list.home.town)?.name
     return { town: named.name, county: home ? list.home.county : null }
   }
-  if (list.kind === 'shelter-stray') return { town: null, county: null }
+  if (list.kind === 'shelter-stray' || list.kind === 'adoptable') return { town: null, county: null }
   const home = findTown(list.home.town)
   if (home === null) return { town: null, county: list.home.county }
   return { town: null, county: list.home.county, lat: home.lat, lon: home.lon, placePrecision: 'county' }
@@ -131,6 +138,29 @@ function countLine(body: string): { from: number; to: number; of: number } | nul
 const cardsOf = (body: string) => parseHtml(body).querySelectorAll('.gridResult')
 
 /**
+ * A photo address that names no photo: the site's stand-in for a dog with none (#102). The stand-in
+ * on these lists was seen only as one picture repeated across cards, and its address was not read,
+ * so this is a guess at the usual names. A stand-in it misses is still caught when two listings
+ * share its address (`recordRead`).
+ */
+const NO_PICTURE = /no[-_ ]?(?:image|photo|pic(?:ture)?)|placeholder|default[-_ ]?(?:image|photo|pet|animal)/i
+
+/**
+ * An adoptable list's card, read by the stray list's shape (#102). Two things on it are guesses,
+ * since the shape was seen on one evening and not its every wording: that a card saying "stray"
+ * anywhere means the dog came in as one (otherwise its kind is unknown, never guessed), and that
+ * "pre-adoption pending" says an adopter is waiting (otherwise the dog is only listed).
+ */
+function adoptableOf(card: HTMLElement): Pick<ListingCandidateInput, 'kind' | 'adoption'> {
+  // Each element's words apart: a card's fields can sit side by side with nothing between them.
+  const words = card.innerHTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+  return {
+    kind: /\bstray\b/i.test(words) ? 'shelter-stray' : 'unknown',
+    adoption: /\bpre-?\s*adoption\b[^.;]{0,20}\bpending\b/i.test(words) ? 'pending' : 'listed',
+  }
+}
+
+/**
  * The listings on one page of a list. `readAt` is when the page was read: a report's card says
  * how many days ago the dog was found or lost, not the date.
  */
@@ -141,7 +171,12 @@ export function parsePetConnectList(page: FetchedPage, list: PetConnectList, rea
       card.getAttribute('onclick') ?? '',
     )
     const key = details?.[3] ?? /^Result_([A-Za-z0-9]+)$/.exec(card.id)?.[1]
-    if (key === undefined) continue
+    // A card whose animal number can't be read is passed on as a listing the schema refuses: the
+    // sweep counts it invalid, and a read with one marks nothing gone.
+    if (key === undefined) {
+      out.push({ sourceId: list.id, sourceKey: '', url: petConnectListUrl(list.urlName) })
+      continue
+    }
     // A stray's card names its animal type. A report's card doesn't: its list is asked for dogs only.
     const type = text(card, 'Animaltype')
     if (type !== null && type.toLowerCase() !== 'dog') continue
@@ -149,15 +184,16 @@ export function parsePetConnectList(page: FetchedPage, list: PetConnectList, rea
       ? `${ORIGIN}/${details[1]}/Details/${details[2]}/${details[3]}`
       : petConnectListUrl(list.urlName)
     const src = card.querySelector('img')?.getAttribute('src')
-    const photo = src ? new URL(src, ORIGIN) : null
+    const photo = src && !NO_PICTURE.test(src) ? new URL(src, ORIGIN) : null
     const place = text(card, 'LocationFound') ?? text(card, 'LocationLost')
     const since = text(card, 'DaysSinceFound') ?? text(card, 'DaysSinceLost')
     out.push({
       sourceId: list.id,
       sourceKey: key,
       url,
-      kind: list.kind,
+      kind: list.kind === 'adoptable' ? 'unknown' : list.kind,
       species: type === null && list.kind === 'shelter-stray' ? 'unknown' : 'dog',
+      ...(list.kind === 'adoptable' ? adoptableOf(card) : {}),
       postedAt: dayOf(text(card, 'Broughttotheshelter')) ?? daysBefore(since, readAt),
       placeText: place,
       ...placeOf(place, list),
@@ -222,6 +258,17 @@ export function saysEmptyPetConnectList(pages: FetchedPage[]): boolean {
  */
 export const PET_CONNECT_DETAIL_HOLDS = /class="[^"]*\btext_Description\b/
 
+/**
+ * What the site says for a dog taken off the list between the list's read and the read of its
+ * own page (#83): a title or a heading saying the animal is not found or no longer there. The
+ * fetcher counts such a page, and a 404 or a 410 without the Description, as gone and not as a
+ * challenge, even with the site's captcha script on it; a challenge's own words or headers still
+ * block. The site's real answer for a removed dog was not seen when this was written: a page that
+ * says it some other way is still taken for a challenge, which is the safe side.
+ */
+export const PET_CONNECT_DETAIL_GONE =
+  /<(title|h[1-6])\b[^>]*>[^<]*\b(?:not found|no longer available|(?:could not|cannot|can't) be found|no longer (?:at|in) (?:the|our) shelter|has been (?:adopted|reclaimed|removed))\b[^<]*<\/\1>/i
+
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
@@ -256,17 +303,29 @@ export function parsePetConnectColors(body: string, breeds: readonly string[]): 
   return found.some((w) => w.length > 60) ? [] : found.slice(0, 20)
 }
 
-/** Reads one stray's own page for its colour words. A listing whose address isn't a dog's page has none to read. */
+/**
+ * Reads one stray's own page for its colour words. A listing whose address isn't a dog's page has
+ * none to read. A dog whose page is gone (#83) counts as read, with nothing found: it is not a
+ * failure of the read, and it never blocks the site.
+ */
 async function readPetConnectDetail(
   fetcher: Fetcher,
   listing: { url: string; traits: { breeds: string[] } },
 ): Promise<ListingDetail | null> {
   if (!listing.url.startsWith(`${ORIGIN}/`) || !listing.url.includes('/Details/')) return null
-  const page = await fetcher.get(listing.url, { holds: PET_CONNECT_DETAIL_HOLDS })
-  return { colors: parsePetConnectColors(page.body, listing.traits.breeds) }
+  try {
+    const page = await fetcher.get(listing.url, { holds: PET_CONNECT_DETAIL_HOLDS, gone: PET_CONNECT_DETAIL_GONE })
+    return { colors: parsePetConnectColors(page.body, listing.traits.breeds) }
+  } catch (error) {
+    if (error instanceof FetchFailed && error.code === 'gone') return { colors: [] }
+    throw error
+  }
 }
 
-/** The collector for one 24PetConnect list. Only a stray list reads its dogs' own pages. */
+/**
+ * The collector for one 24PetConnect list. Only a stray list reads its dogs' own pages; an
+ * adoptable list is one read of its pages, no more.
+ */
 export function petConnectCollector(list: PetConnectList): Collector {
   return {
     id: list.id,
@@ -277,5 +336,7 @@ export function petConnectCollector(list: PetConnectList): Collector {
     isFullRead: isFullPetConnectRead,
     saysEmpty: saysEmptyPetConnectList,
     ...(list.kind === 'shelter-stray' ? { readDetail: readPetConnectDetail } : {}),
+    ...(list.sameAnimalsAs !== undefined ? { sameAnimalsAs: list.sameAnimalsAs } : {}),
+    ...(list.kind === 'adoptable' ? { adoptableList: true } : {}),
   }
 }

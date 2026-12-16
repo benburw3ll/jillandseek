@@ -61,7 +61,7 @@ export function matchesRepository(db: DatabaseSync) {
     },
 
     /**
-     * Scores every stored listing against one dog at `now` and upserts its matches in one
+     * Scores every stored listing that is not marked reunited against one dog at `now` and upserts its matches in one
      * transaction. Returns how many were written, or null when there is no such dog.
      */
     matchDog(dogId: number, now: string): number | null {
@@ -70,7 +70,13 @@ export function matchesRepository(db: DatabaseSync) {
         const row = db.prepare('SELECT * FROM dogs WHERE id = ?').get(dogId) as Row | undefined
         if (row === undefined) return null
         const dog = dogFromRow(row)
-        const listings = (db.prepare('SELECT * FROM listings').all() as Row[]).map(listingFromRow)
+        // A saved post marked reunited is off every search (ADR-0009 point 6): none of its matches stay.
+        db.prepare(
+          'DELETE FROM matches WHERE dog_id = ? AND listing_id IN (SELECT id FROM listings WHERE reunited_at IS NOT NULL)',
+        ).run(dogId)
+        const listings = (db.prepare('SELECT * FROM listings WHERE reunited_at IS NULL').all() as Row[]).map(
+          listingFromRow,
+        )
         const upsert = db.prepare(
           `INSERT INTO matches (dog_id, listing_id, score, band, reasons, set_aside_reason, computed_at)
            VALUES (:dog_id, :listing_id, :score, :band, :reasons, :set_aside_reason, :computed_at)

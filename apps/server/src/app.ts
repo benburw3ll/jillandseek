@@ -9,8 +9,11 @@ import { dogsRoutes } from './routes/dogs.ts'
 import { healthRoutes } from './routes/health.ts'
 import { listingsRoutes } from './routes/listings.ts'
 import { pairsRoutes } from './routes/pairs.ts'
+import { photoPrintsRoutes } from './routes/photoPrints.ts'
+import { postsRoutes } from './routes/posts.ts'
 import { sourcesRoutes } from './routes/sources.ts'
 import { sweepsRoutes } from './routes/sweeps.ts'
+import { verdictsRoutes } from './routes/verdicts.ts'
 
 // The one app file: the guards, the request log, and every route file registered under /api.
 // Each resource has its own route file, so work on one never edits another's.
@@ -52,7 +55,10 @@ export function createApp(options: AppOptions) {
   api.route('/', sweepsRoutes(options))
   api.route('/', dogsRoutes(options))
   api.route('/', pairsRoutes(options))
+  api.route('/', verdictsRoutes(options))
+  api.route('/', postsRoutes(options))
   api.route('/', aiRoutes(options))
+  api.route('/', photoPrintsRoutes(options))
   app.route('/api', api)
   app.all('/api/*', (c) => jsonError(c, 404, 'not-found'))
 

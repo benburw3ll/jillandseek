@@ -12,7 +12,7 @@ export const PAIR_BEFORE_GRACE_DAYS = 7
 
 /**
  * The search a lost post makes: its time is when it was posted (when a sweep first read it, if
- * it gives no date), and its place and traits are its own.
+ * it gives no date), and its place, traits and marks (read from its words) are its own.
  */
 export function searchOfLostPost(lost: Listing): Search {
   return {
@@ -21,6 +21,7 @@ export function searchOfLostPost(lost: Listing): Search {
     lon: lost.lon,
     placePrecision: lost.placePrecision,
     traits: lost.traits,
+    marks: lost.text,
   }
 }
 

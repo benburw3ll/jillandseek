@@ -100,8 +100,10 @@ describe('scorePair', () => {
     const s = scorePair(lost, stray, NOW)
     expect(s.band).toBe('weak')
     expect(keepsPair(s)).toBe(false)
-    // The same stray with a colour that agrees is kept: shelters mislabel breeds.
-    expect(keepsPair(scorePair(lost, { ...stray, traits: { ...stray.traits, colors: ['tan'] } }, NOW))).toBe(true)
+    // Nor with a colour that agrees (#100): in a pound one colour is shared by many breeds.
+    expect(keepsPair(scorePair(lost, { ...stray, traits: { ...stray.traits, colors: ['tan'] } }, NOW))).toBe(false)
+    // The same stray named by the lost dog's breed is kept.
+    expect(keepsPair(scorePair(lost, { ...stray, traits: { ...stray.traits, breeds: ['lab mix'] } }, NOW))).toBe(true)
   })
 
   it('uses when the lost post was first read when it gives no date', () => {

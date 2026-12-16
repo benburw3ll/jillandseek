@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DogForm, DogFormPatch, detectPhotoType, PhotoName, photoTypeOf } from './dog.ts'
-import { distanceKm, findTown, TOWNS } from './towns.ts'
+import { BORDER_TOWNS, distanceKm, findTown, TOWNS } from './towns.ts'
 
 // The towns table holds public Census place names; every dog here is made up.
 
@@ -20,6 +20,35 @@ describe('the towns table', () => {
     expect(findTown('  Saint Paul ')?.name).toBe('St. Paul')
     expect(findTown('St Paul')?.name).toBe('St. Paul')
     expect(findTown('Quuxville')).toBeNull()
+  })
+
+  it('places a town over the border with its state, near its Minnesota neighbour (#103)', () => {
+    const moorhead = findTown('Moorhead')
+    for (const typed of ['Fargo, ND', 'fargo nd', 'Fargo, North Dakota', 'Fargo ND 58102', 'Fargo']) {
+      const fargo = findTown(typed)
+      expect(fargo).toMatchObject({ name: 'Fargo, ND', state: 'ND' })
+      expect(distanceKm(fargo ?? { lat: 0, lon: 0 }, moorhead ?? { lat: 90, lon: 0 })).toBeLessThan(10)
+    }
+    expect(findTown('Superior WI')).toMatchObject({ name: 'Superior, WI', state: 'WI' })
+    expect(findTown('Hudson, Wisconsin')).toMatchObject({ name: 'Hudson, WI', state: 'WI' })
+    expect(findTown('St. Paul, MN 55117')).toMatchObject({ name: 'St. Paul', state: 'MN' })
+    // Two states over the border have a Superior: the name alone names neither.
+    expect(findTown('Superior')).toBeNull()
+    expect(BORDER_TOWNS.length).toBeGreaterThan(300)
+  })
+
+  it("takes a name both sides have as Minnesota's, unless the state over the border is named", () => {
+    expect(findTown('Clear Lake')).toMatchObject({ name: 'Clear Lake', state: 'MN' })
+    expect(findTown('Clear Lake, MN')).toMatchObject({ name: 'Clear Lake', state: 'MN' })
+    expect(findTown('Clear Lake, IA')).toMatchObject({ name: 'Clear Lake, IA', state: 'IA' })
+  })
+
+  it('places nowhere a town of a state the tables do not hold, never at a Minnesota namesake', () => {
+    expect(findTown('Rochester')?.state).toBe('MN')
+    expect(findTown('Rochester, NY')).toBeNull()
+    expect(findTown('Albert Lea, Texas')).toBeNull()
+    expect(findTown('Fargo, SD')).toBeNull()
+    expect(findTown('Quuxville, ND')).toBeNull()
   })
 
   it('measures distance in kilometres', () => {

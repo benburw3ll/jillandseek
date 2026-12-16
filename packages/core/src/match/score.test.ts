@@ -221,11 +221,55 @@ describe('scoreListing', () => {
     expect(unlike.score).toBeGreaterThan(scoreListing(dog, { ...stray({}), lat: 1 }, NOW).score)
     const unnamed = scoreListing(dog, stray({ breeds: [] }), NOW)
     expect(unnamed.score).toBeGreaterThan(unlike.score)
-    // An unknown breed and colour never weaken a band.
-    expect(unnamed.band).toBe('possible')
+    // An unknown breed and colour never lower its score, but they never carry a band either (#86).
+    expect(unnamed.band).toBe('weak')
   })
 
-  it('keeps a mislabelled listing possible or better when its colour agrees (#77)', () => {
+  it('bands weak a stray that says only "mixed breed", whatever town, week, size and sex say (#86)', () => {
+    const stray = (t: Partial<Listing['traits']>) =>
+      listing({
+        kind: 'shelter-stray',
+        postedAt: '2026-02-21T00:00:00.000Z',
+        lat: 0,
+        lon: 0,
+        placePrecision: 'town',
+        traits: { breeds: ['mixed breed'], colors: [], size: 'large', sex: 'female', age: 'adult', ...t },
+      })
+    const bare = scoreListing(dog, stray({}), NOW)
+    expect(bare.setAside).toBeNull()
+    expect(bare.band).toBe('weak')
+    // Its colour, agreeing in full, is a telling trait: then it is possible or better.
+    const colored = scoreListing(dog, stray({ colors: ['gold'] }), NOW)
+    expect(['strong', 'possible']).toContain(colored.band)
+    expect(colored.score).toBeGreaterThan(bare.score)
+  })
+
+  it('never bands a pair possible on place and time alone, however near and recent (#100)', () => {
+    // A lost post and a stray of the same size and sex, the same day, a few metres apart on a map.
+    const pointDog = { ...dog, placePrecision: 'point' as const }
+    const near = (t: Partial<Listing['traits']>) =>
+      listing({
+        kind: 'shelter-stray',
+        postedAt: LAST_SEEN,
+        lat: 0,
+        lon: 0,
+        traits: { breeds: [], colors: [], size: 'large', sex: 'female', age: 'adult', ...t },
+      })
+    expect(scoreListing(pointDog, near({}), NOW).band).toBe('weak')
+    // A colour that agrees only in part, or a breed only easily taken for the dog's, tells too little.
+    const twoTone = { ...pointDog, traits: { ...dog.traits, colors: ['yellow', 'white'] } }
+    expect(scoreListing(twoTone, near({ colors: ['white', 'black'] }), NOW).band).toBe('weak')
+    expect(scoreListing(pointDog, near({ breeds: ['golden retriever'] }), NOW).band).toBe('weak')
+    // The breed that agrees carries it.
+    expect(scoreListing(pointDog, near({ breeds: ['lab mix'] }), NOW).band).not.toBe('weak')
+    // So does a telling mark both sides name, with what else the look adds.
+    const marked = { ...pointDog, marks: 'three legged' }
+    const tripod = scoreListing(marked, { ...near({ colors: ['white', 'gold'] }), text: 'Found: a tripod.' }, NOW)
+    expect(tripod.reasons).toContain('Both are missing a leg')
+    expect(tripod.band).not.toBe('weak')
+  })
+
+  it('bands weak a mislabelled listing even when its colour agrees, and still ranks it on its evidence (#100)', () => {
     const mislabelled = listing({
       kind: 'shelter-stray',
       postedAt: '2026-02-21T00:00:00.000Z',
@@ -236,8 +280,14 @@ describe('scoreListing', () => {
     })
     const s = scoreListing(dog, mislabelled, NOW)
     expect(s.setAside).toBeNull()
-    expect(['strong', 'possible']).toContain(s.band)
+    // A pound holds many dogs of one colour: black, white, brown and gold are too common to answer a breed that says no.
+    expect(s.band).toBe('weak')
     expect(s.reasons).toContain('Colour: gold, close to yellow')
+    // It still ranks above the same stray of an unlike colour, and above it far away.
+    expect(s.score).toBeGreaterThan(
+      scoreListing(dog, { ...mislabelled, traits: { ...mislabelled.traits, colors: ['black'] } }, NOW).score,
+    )
+    expect(s.score).toBeGreaterThan(scoreListing(dog, { ...mislabelled, lat: 1 }, NOW).score)
   })
 
   it('gives a colour that agrees only in part its share, and lets it answer no unlike breed', () => {
@@ -262,9 +312,32 @@ describe('scoreListing', () => {
     const fewer = scoreListing(twoTone, stray({ colors: ['black'] }), NOW)
     expect(fewer.reasons).toContain('Colour: black, the same')
     expect(fewer.score).toBe(whole.score)
-    // An unlike breed needs the whole colour: half of it leaves the listing weak, all of it does not.
+    // No colour answers an unlike breed, in part or in full (#100).
     expect(scoreListing(twoTone, stray({ breeds: ['beagle mix'], colors: ['black', 'tan'] }), NOW).band).toBe('weak')
-    expect(scoreListing(twoTone, stray({ breeds: ['beagle mix'] }), NOW).band).not.toBe('weak')
+    expect(scoreListing(twoTone, stray({ breeds: ['beagle mix'] }), NOW).band).toBe('weak')
+    // An unlike colour is answered by a breed that agrees: colour words cross families.
+    expect(scoreListing(twoTone, stray({ colors: ['tan'] }), NOW).band).not.toBe('weak')
+  })
+
+  it('takes nothing away for colour words light can swap, adds nothing, and lifts no unlike breed (#110)', () => {
+    const grey = { ...dog, traits: { ...dog.traits, colors: ['grey'] } }
+    const agrees = scoreListing(grey, withTraits({ colors: ['silver'] }), NOW)
+    const swapped = scoreListing(grey, withTraits({ colors: ['fawn'] }), NOW)
+    const unlike = scoreListing(grey, withTraits({ colors: ['black'] }), NOW)
+    expect(swapped.reasons).toContain(
+      'Colour: fawn, not counted against grey, since light can make fawn and grey look alike',
+    )
+    expect(agrees.score).toBeGreaterThan(swapped.score)
+    expect(swapped.score).toBeGreaterThan(unlike.score)
+    expect(swapped.score).toBe(scoreListing(grey, withTraits({ colors: [] }), NOW).score)
+    // Every colour of the shorter description needs its swap: brown has none.
+    const twoTone = { ...dog, traits: { ...dog.traits, colors: ['grey', 'white'] } }
+    expect(scoreListing(twoTone, withTraits({ colors: ['tan', 'brown'] }), NOW).reasons).toContain(
+      'Colour: tan, brown, unlike grey, white',
+    )
+    // A swap is never a colour that agrees, so an unlike breed stays weak (#77).
+    expect(swapped.band).not.toBe('weak')
+    expect(scoreListing(grey, withTraits({ breeds: ['beagle'], colors: ['fawn'] }), NOW).band).toBe('weak')
   })
 
   it('says the same town, and no distance, when both places are known only by one town', () => {

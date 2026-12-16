@@ -3,6 +3,7 @@ packages:
   - packages/*
 allowBuilds:
   lefthook: false
+  onnxruntime-node: false
 minimumReleaseAgeExclude:
   - lefthook-android-arm64@2.2.4
   - lefthook-darwin-arm64@2.2.4

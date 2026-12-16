@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFetcher, FetchFailed, SourceBlocked } from './fetcher.ts'
 
@@ -211,9 +213,122 @@ describe('the fetcher', () => {
     await expect(fetcher.get(SOURCE)).rejects.toMatchObject({ code: 'network' })
   })
 
-  it('spaces requests to one host', async () => {
-    const f = await fake({ '/robots.txt': robots(''), '/strays': text('ok') })
-    await f.fetcher.forSource(SOURCE).get(SOURCE)
-    expect(f.waits).toEqual([5000])
+  it('spaces requests to one host by 5 seconds when its robots file asks no delay', async () => {
+    const f = await fake({ '/robots.txt': robots('User-agent: *\nDisallow: /private'), '*': text('ok') })
+    const fetcher = f.fetcher.forSource(SOURCE)
+    await fetcher.get(SOURCE)
+    await fetcher.get('https://pound.example.com/other')
+    expect(f.waits).toEqual([5000, 5000])
+  })
+
+  describe("a robots file's crawl delay (#84)", () => {
+    it('spaces requests to its host by the delay asked of us, over the generic group’s', async () => {
+      const f = await fake({
+        '/robots.txt': robots('User-agent: *\nCrawl-delay: 10\n\nUser-agent: JillAndSeek\nCrawl-delay: 30\nAllow: /'),
+        '*': text('ok'),
+      })
+      const fetcher = f.fetcher.forSource(SOURCE)
+      await fetcher.get(SOURCE)
+      await fetcher.get('https://pound.example.com/other')
+      expect(f.seen.map((s) => s.path)).toEqual(['/robots.txt', '/strays', '/other'])
+      expect(f.waits).toEqual([30_000, 30_000])
+    })
+
+    it('fails the read over 10 minutes, and asks for no page', async () => {
+      const f = await fake({ '/robots.txt': robots('User-agent: *\nCrawl-delay: 601'), '*': text('ok') })
+      const fetcher = f.fetcher.forSource(SOURCE)
+      await expect(fetcher.get(SOURCE)).rejects.toMatchObject({ code: 'crawl-delay-too-long' })
+      await expect(fetcher.get(SOURCE)).rejects.toBeInstanceOf(FetchFailed)
+      expect(f.seen.map((s) => s.path)).toEqual(['/robots.txt'])
+    })
+  })
+})
+
+describe('a picture read', () => {
+  const image =
+    (bytes: Uint8Array, status = 200): Handler =>
+    (_req, res) => {
+      res.writeHead(status, { 'content-type': 'image/jpeg' })
+      res.end(Buffer.from(bytes))
+    }
+
+  it('keeps the pace the robots file asks for, as a page read does, and gives up on one over 10 minutes', async () => {
+    const paced = await fake({
+      '/robots.txt': robots('User-agent: *\nCrawl-delay: 20'),
+      '*': image(new Uint8Array([0xff, 0xd8, 1])),
+    })
+    await paced.fetcher.imagesFor?.(SOURCE).getImage('https://pound.example.com/image/1')
+    expect(paced.waits).toEqual([20_000])
+    const slow = await fake({
+      '/robots.txt': robots('User-agent: *\nCrawl-delay: 601'),
+      '*': image(new Uint8Array([0xff, 0xd8, 1])),
+    })
+    await expect(slow.fetcher.imagesFor?.(SOURCE).getImage('https://pound.example.com/image/1')).rejects.toMatchObject({
+      code: 'crawl-delay-too-long',
+    })
+    expect(slow.seen.map((s) => s.path)).toEqual(['/robots.txt'])
+  })
+
+  it('reads a picture with the honest User-Agent, after robots, on the source host only', async () => {
+    const f = await fake({ '/robots.txt': robots(''), '/image/7': image(new Uint8Array([0xff, 0xd8, 1, 2, 3])) })
+    const pictures = f.fetcher.imagesFor?.(SOURCE)
+    const got = await pictures?.getImage('https://pound.example.com/image/7')
+    expect([...(got?.bytes ?? [])]).toEqual([0xff, 0xd8, 1, 2, 3])
+    expect(got?.contentType).toBe('image/jpeg')
+    expect(f.seen.map((s) => s.path)).toEqual(['/robots.txt', '/image/7'])
+    expect(f.seen[1]?.ua).toBe('JillAndSeek/9.9.9 (+https://github.com/benburw3ll/jillandseek)')
+    await expect(pictures?.getImage('https://elsewhere.example.com/image/7')).rejects.toMatchObject({
+      code: 'other-host',
+    })
+  })
+
+  it('takes a 403 or a challenge page where the picture should be for a "no", and stops asking', async () => {
+    const f = await fake({
+      '/robots.txt': robots(''),
+      '/image/1': text('<title>Just a moment...</title>'),
+      '/image/2': image(new Uint8Array([1]), 403),
+    })
+    await expect(f.fetcher.imagesFor?.(SOURCE).getImage('https://pound.example.com/image/2')).rejects.toBeInstanceOf(
+      SourceBlocked,
+    )
+    const pictures = f.fetcher.imagesFor?.(SOURCE)
+    await expect(pictures?.getImage('https://pound.example.com/image/1')).rejects.toMatchObject({ reason: 'challenge' })
+    await expect(pictures?.getImage('https://pound.example.com/image/7')).rejects.toBeInstanceOf(SourceBlocked)
+    expect(f.seen.filter((s) => s.path === '/image/7')).toHaveLength(0)
+  })
+
+  describe('a page where the picture should be, with only a captcha widget on it', () => {
+    // The made-up page of a dog that is gone, which loads a captcha script for its contact form.
+    const gonePage = readFileSync(
+      join(import.meta.dirname, '..', 'collectors', 'fixtures', 'macc-stray-gone.html.txt'),
+      'utf8',
+    )
+
+    it('fails a 404 or 410 as gone, without a block, and the next picture is still asked for', async () => {
+      const f = await fake({
+        '/robots.txt': robots(''),
+        '/image/1': text(gonePage, 404),
+        '/image/2': text(gonePage, 410),
+        '/image/3': image(new Uint8Array([0xff, 0xd8, 1])),
+      })
+      const pictures = f.fetcher.imagesFor?.(SOURCE)
+      await expect(pictures?.getImage('https://pound.example.com/image/1')).rejects.toMatchObject({ code: 'http-404' })
+      await expect(pictures?.getImage('https://pound.example.com/image/2')).rejects.toMatchObject({ code: 'http-410' })
+      expect((await pictures?.getImage('https://pound.example.com/image/3'))?.bytes.length).toBe(3)
+    })
+
+    it('blocks on a 2xx, where a widget stands in place of the picture', async () => {
+      const f = await fake({ '/robots.txt': robots(''), '/image/1': text(gonePage, 200) })
+      await expect(f.fetcher.imagesFor?.(SOURCE).getImage('https://pound.example.com/image/1')).rejects.toMatchObject({
+        reason: 'challenge',
+      })
+    })
+
+    it('blocks on a real challenge page whatever its status', async () => {
+      const f = await fake({ '/robots.txt': robots(''), '/image/1': text('<title>Just a moment...</title>', 404) })
+      await expect(f.fetcher.imagesFor?.(SOURCE).getImage('https://pound.example.com/image/1')).rejects.toMatchObject({
+        reason: 'challenge',
+      })
+    })
   })
 })

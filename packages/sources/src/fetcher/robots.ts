@@ -6,13 +6,14 @@
 export const PRODUCT_TOKEN = 'jillandseek'
 
 type Rule = { allow: boolean; pattern: string }
-export type Robots = { rules: Rule[] }
+/** The rules for us, and the pace the file asks of us (`Crawl-delay`, in seconds), if it asks one (#84). */
+export type Robots = { rules: Rule[]; crawlDelaySeconds: number | null }
 
 /** Robots that allow everything: no file (404), or a file with no group for us. */
-export const allowAll: Robots = { rules: [] }
+export const allowAll: Robots = { rules: [], crawlDelaySeconds: null }
 
 export function parseRobots(text: string): Robots {
-  type Group = { agents: string[]; rules: Rule[] }
+  type Group = { agents: string[]; rules: Rule[]; delay: number | null }
   const groups: Group[] = []
   let current: Group | null = null
   let lastWasAgent = false
@@ -24,7 +25,7 @@ export function parseRobots(text: string): Robots {
     const value = (m[2] ?? '').trim()
     if (key === 'user-agent') {
       if (!lastWasAgent || current === null) {
-        current = { agents: [], rules: [] }
+        current = { agents: [], rules: [], delay: null }
         groups.push(current)
       }
       // "JillAndSeek/1.0" names us too: the product token is the part before any version.
@@ -37,10 +38,15 @@ export function parseRobots(text: string): Robots {
     if ((key === 'allow' || key === 'disallow') && value !== '') {
       current.rules.push({ allow: key === 'allow', pattern: value })
     }
+    // A delay in seconds, whole or not. A group that gives two keeps the longer one.
+    if (key === 'crawl-delay' && /^\d+(?:\.\d+)?$/.test(value)) {
+      current.delay = Math.max(current.delay ?? 0, Number(value))
+    }
   }
   const ours = groups.filter((g) => g.agents.some((a) => a === PRODUCT_TOKEN))
   const chosen = ours.length > 0 ? ours : groups.filter((g) => g.agents.includes('*'))
-  return { rules: chosen.flatMap((g) => g.rules) }
+  const delays = chosen.flatMap((g) => (g.delay === null ? [] : [g.delay]))
+  return { rules: chosen.flatMap((g) => g.rules), crawlDelaySeconds: delays.length > 0 ? Math.max(...delays) : null }
 }
 
 const UNRESERVED = /%([0-9A-Fa-f]{2})/g

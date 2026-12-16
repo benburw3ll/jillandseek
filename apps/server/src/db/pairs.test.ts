@@ -139,6 +139,8 @@ describe('pairing lost posts', () => {
       items: [],
       counts: { lostPosts: 0, others: 0, pairs: 0, pairedLostPosts: 0 },
       lastRun: null,
+      verdicts: { ruledOut: 0, maybe: 0, likely: 0 },
+      page: { at: 1, of: 1 },
     })
     repo.upsertListing(post('F-1'), at(11))
     expect(repo.pairLostListings(at(12))).toEqual({ lostPosts: 0, compared: 0, kept: 0, failed: 0 })
@@ -146,6 +148,8 @@ describe('pairing lost posts', () => {
       items: [],
       counts: { lostPosts: 0, others: 1, pairs: 0, pairedLostPosts: 0 },
       lastRun: { ranAt: at(12), lostPosts: 0, compared: 0, kept: 0 },
+      verdicts: { ruledOut: 0, maybe: 0, likely: 0 },
+      page: { at: 1, of: 1 },
     })
   })
 
@@ -197,6 +201,17 @@ describe('pairing lost posts', () => {
     expect(new Set(list.items.map((i) => i.lost.id)).size).toBe(MAX_LOST_POSTS_LISTED)
     expect(list.items.some((i) => i.lost.id === last)).toBe(false)
     expect(list.counts).toMatchObject({ pairs: MAX_LOST_POSTS_LISTED + 4, pairedLostPosts: MAX_LOST_POSTS_LISTED + 1 })
+
+    // The lost post past the cap is on the second page, and a lost post's own page can be asked for.
+    expect(list.page).toEqual({ at: 1, of: 2 })
+    const second = repo.listPairs({ page: 2 })
+    expect(second.items.map((i) => [i.pair.lostListingId, i.pair.listingId])).toEqual([
+      [last, found[0]],
+      [last, found[1]],
+    ])
+    expect(second.page).toEqual({ at: 2, of: 2 })
+    expect(repo.listPairs({ post: last }).page).toEqual({ at: 2, of: 2 })
+    expect(repo.listPairs({ page: 7 }).page).toEqual({ at: 2, of: 2 })
   })
 
   it('keeps the last pairs of a lost post whose pairing fails, and pairs the others', () => {

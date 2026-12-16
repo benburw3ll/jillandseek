@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { placeOf } from './listing.ts'
 import { Instant } from './time.ts'
 import { findTown } from './towns.ts'
 import { checkPlace, Latitude, Longitude, PlacePrecision, Traits, unknownTraits } from './traits.ts'
@@ -122,19 +123,20 @@ export type Dog = z.infer<typeof Dog>
 // app and the server (#17). The owner picks a town from the local towns table, and the town
 // gives the coordinates: the form never takes a lat, a lon or a precision of its own.
 
-/** A Minnesota town from the local towns table, as its canonical name. */
+/** A town from the local towns tables, Minnesota's or one over its border, as its canonical name. */
 const KnownTown = z
   .string()
   .trim()
   .min(1)
   .max(100)
-  .refine((name) => findTown(name) !== null, { message: 'not a Minnesota town in the towns table' })
+  .refine((name) => findTown(name) !== null, { message: 'not a town in the towns tables' })
 
-/** The town's name and coordinates, at town precision. */
-function placeTown(name: string) {
+/** The town's name, and its coordinates or those of the postal code in the place (ADR-0013). */
+function placeTown(name: string, place: string | null) {
   const town = findTown(name)
-  if (town === null) throw new Error('the town was checked by the schema')
-  return { lastSeenTown: town.name, lat: town.lat, lon: town.lon, placePrecision: 'town' as const }
+  const at = placeOf(name, place)
+  if (town === null || at === null) throw new Error('the town was checked by the schema')
+  return { lastSeenTown: town.name, ...at }
 }
 
 const formFields = {
@@ -159,10 +161,13 @@ export const DogForm = z
     marks: formFields.marks.default(null),
     notes: formFields.notes.default(null),
   })
-  .transform((f): DogInput => ({ ...f, ...placeTown(f.lastSeenTown) }))
+  .transform((f): DogInput => ({ ...f, ...placeTown(f.lastSeenTown, f.lastSeenPlace) }))
 export type DogFormBody = z.input<typeof DogForm>
 
-/** A change from the form: only the fields given change, and a new town moves the dog's place. */
+/**
+ * A change from the form: only the fields given change. A town moves the dog's place, to the postal
+ * code in the place given with it when there is one: the form sends the two together.
+ */
 export const DogFormPatch = z
   .strictObject({
     label: formFields.label.optional(),
@@ -177,6 +182,6 @@ export const DogFormPatch = z
   })
   .transform((p): DogPatch => {
     const { lastSeenTown, ...rest } = p
-    return lastSeenTown === undefined ? rest : { ...rest, ...placeTown(lastSeenTown) }
+    return lastSeenTown === undefined ? rest : { ...rest, ...placeTown(lastSeenTown, rest.lastSeenPlace ?? null) }
   })
 export type DogFormPatchBody = z.input<typeof DogFormPatch>

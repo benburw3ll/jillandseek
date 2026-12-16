@@ -113,6 +113,8 @@ export function dogsRepository(db: DatabaseSync, photosDir: string) {
         dog.photos.filter((p) => p !== name),
         now,
       )
+      // The photo's print goes with it (ADR-0011 point 1).
+      db.prepare('DELETE FROM photo_prints WHERE dog_id = ? AND photo = ?').run(id, name)
       photos.remove(name)
       return getDog(id)
     },
