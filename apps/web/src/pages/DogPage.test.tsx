@@ -202,6 +202,22 @@ describe('the line about the dog’s own town (#95)', () => {
     expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('names the places, not each list, when many lists in several places are read (#31)', async () => {
+    const places = ['Quuxville', 'Zorbulon Falls', 'Blorp Lake', 'Florp City', 'Quux Rapids']
+    const lists = places.map((region, i) => ({
+      ...strays,
+      id: `list-${i}`,
+      name: `Shelter ${i}: adoptable dogs`,
+      region,
+    }))
+    show([at(1, { town: 'Quuxville', lat: 0.36, lon: 0, placePrecision: 'town' })], [...lists, lostReports])
+    const line = await note()
+    expect(line.textContent).toContain(
+      'The 5 lists Jill and Seek reads by itself cover only these places: Quuxville, Zorbulon Falls, Blorp Lake, Florp City and Quux Rapids.',
+    )
+    expect(line.textContent).not.toContain('adoptable dogs')
+  })
+
   it('is not shown when a listing still at its source is from the dog’s town', async () => {
     show([at(1, { town: 'Example Town' }), at(2, { town: 'Quuxville' })])
     expect(await screen.findByRole('heading', { name: 'Ranked listings (2)' })).toBeTruthy()

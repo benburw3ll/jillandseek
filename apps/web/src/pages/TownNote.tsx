@@ -11,6 +11,9 @@ const list = (items: string[]) =>
 
 const distance = (km: number) => (km < 1 ? 'less than 1 km' : `about ${Math.round(km)} km`)
 
+/** The most lists in several places the line names one by one. With more, it names the places. */
+const MOST_LISTS_NAMED = 4
+
 /**
  * The lists Jill and Seek reads by itself today that bring dogs found or seen. A blocked list is
  * not read, and a list of lost posts holds other owners' missing dogs, so both are left out.
@@ -29,6 +32,10 @@ function listsSentence(reads: readonly Source[]): string | null {
   if (regions.length === 1) {
     const which = reads.length === 1 ? 'The one list' : `The ${reads.length} lists`
     return `${which} Jill and Seek reads by itself cover${reads.length === 1 ? 's' : ''} only ${regions[0]}: ${list(names)}.`
+  }
+  // Many lists: the places they cover say it, and the Sources page names each list (#31).
+  if (reads.length > MOST_LISTS_NAMED) {
+    return `The ${reads.length} lists Jill and Seek reads by itself cover only these places: ${list(regions)}.`
   }
   return `The lists Jill and Seek reads by itself are ${list(reads.map((s, i) => `${names[i]} (${s.region})`))}.`
 }

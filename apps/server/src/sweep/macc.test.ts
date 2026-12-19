@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  collectors,
   type FetchedPage,
   FetchFailed,
   MACC_STRAYS_URL,
@@ -442,19 +443,25 @@ describe("one site's no", () => {
     const clock = Date.parse('2026-01-20T18:00:00.000Z')
     await runSweep({
       repo: store.repo,
-      collectors: [maccStrays, maccFound, maccLost, maccAdoptable],
+      collectors,
       fetcher,
       now: () => new Date(clock),
       log: (l) => lines.push(l),
     })
     expect(asked).toBe(1)
-    for (const id of ['macc-strays', 'macc-found-by-residents', 'macc-lost-reports', 'macc-adoptable']) {
-      expect(store.repo.getSource(id)).toMatchObject({ status: 'blocked', blockedReason: 'http-429' })
+    // Minneapolis's four lists and the eight shelters' own pages (#31) are one site.
+    const onTheSite = registryEntries
+      .filter((e) => e.access === 'automatic' && new URL(e.url).host === '24petconnect.com')
+      .map((e) => e.id)
+    expect(onTheSite).toHaveLength(12)
+    expect(onTheSite).toEqual(expect.arrayContaining(['macc-strays', 'macc-adoptable', 'crossroads-adoptable']))
+    for (const id of onTheSite) {
+      expect(store.repo.getSource(id), id).toMatchObject({ status: 'blocked', blockedReason: 'http-429' })
     }
     // A source on another host is left as it was.
     expect(store.repo.getSource('animal-humane-society')?.status).toBe('active')
     expect(store.repo.listSweeps()[0]?.errors).toEqual([{ sourceId: 'macc-strays', code: 'blocked-http-429' }])
-    expect(lines.filter((l) => l.includes('blocked with=macc-strays'))).toHaveLength(3)
+    expect(lines.filter((l) => l.includes('blocked with=macc-strays'))).toHaveLength(onTheSite.length - 1)
   })
 })
 

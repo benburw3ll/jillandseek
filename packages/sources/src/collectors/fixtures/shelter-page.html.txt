@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<!-- A made-up page in the markup shape of a shelter's own page on 24PetConnect, the one at its
+     shelter code: the grid of the list pages, with the fields such a page carries. Every animal,
+     number, shelter, code and photo address here is invented. It is not a copy of any live page. -->
+<html lang="en">
+<head>
+  <meta name="title" content="Example Portal: Shelter Results">
+  <title>Example Portal</title>
+</head>
+<body>
+  <div class="container main-body">
+    <script>filterURLName = 'PP0000'</script>
+    <div class="gridResultContainer">
+      <h3 style="margin-top: 20px;" id="AnimalCountHeader">Animals: 1 - 4 of 4</h3>
+      <div class="gridResultsContinerInner">
+        <div class="gridResult"  tabindex="0" id="Result_90000001" onclick="Details('PP0000', 'PP0000', '90000001')">
+          <img src="https://g.petango.com/photos/0000/00000000-0000-4000-8000-000000000001.jpg" alt="Image_90000001" id="AnimalImage_90000001" onerror="this.src='/Content/Images/No_pic_t.jpg';this.onerror='';" loading="lazy"/>
+          <br />
+          <div class="line_Name">
+            <span class="column_Name  columnName_Name  results">Name</span><span class="ellipsis ellipsis_Name results">: </span>
+            <span class="text_Name results">Zorbulon (90000001)</span>
+            <br />
+          </div>
+          <div class="line_Gender">
+            <span class="column_Gender  columnName_Gender  results">Gender</span><span class="ellipsis ellipsis_Gender results">: </span>
+            <span class="text_Gender results">Male</span>
+            <br />
+          </div>
+          <div class="line_Breed">
+            <span class="column_Breed  columnName_Breed  results">Breed</span><span class="ellipsis ellipsis_Breed results">: </span>
+            <span class="text_Breed results">Quux Hound mix</span>
+            <br />
+          </div>
+          <div class="line_Animaltype">
+            <span class="column_Animaltype  columnName_Animaltype  results">Animal type</span><span class="ellipsis ellipsis_Animaltype results">: </span>
+            <span class="text_Animaltype results">Dog</span>
+            <br />
+          </div>
+          <div class="line_Age">
+            <span class="column_Age  columnName_Age  results">Age</span><span class="ellipsis ellipsis_Age results">: </span>
+            <span class="text_Age results">2 years, 3 months old</span>
+            <br />
+          </div>
+          <div class="line_Broughttotheshelter">
+            <span class="column_Broughttotheshelter  columnName_Broughttotheshelter  results">Brought to the shelter</span><span class="ellipsis ellipsis_Broughttotheshelter results">: </span>
+            <span class="text_Broughttotheshelter results">2026.01.08</span>
+            <br />
+          </div>
+          <div class="line_Locatedat">
+            <span class="column_Locatedat  columnName_Locatedat  results">Located at</span><span class="ellipsis ellipsis_Locatedat results">: </span>
+            <span class="text_Locatedat results">Quuxville Humane Society - Quuxville Humane Society</span>
+            <br />
+          </div>
+          <div class="line_ViewType">
+            <span class="column_ViewType  columnName_ViewType  results">ViewType</span><span class="ellipsis ellipsis_ViewType results">: </span>
+            <span class="text_ViewType results">adopt</span>
+            <br />
+          </div>
+        </div>
+        <div class="gridResult"  tabindex="0" id="Result_90000002" onclick="Details('PP0000', 'PP0000', '90000002')">
+          <img src="https://g.petango.com/photos/0000/00000000-0000-4000-8000-000000000002.jpg" alt="Image_90000002" id="AnimalImage_90000002" onerror="this.src='/Content/Images/No_pic_t.jpg';this.onerror='';" loading="lazy"/>
+          <br />
+          <div class="line_Name">
+            <span class="column_Name  columnName_Name  results">Name</span><span class="ellipsis ellipsis_Name results">: </span>
+            <span class="text_Name results">Quuxville Stray 1-12 (90000002)</span>
+            <br />
+          </div>
+          <div class="line_Gender">
+            <span class="column_Gender  columnName_Gender  results">Gender</span><span class="ellipsis ellipsis_Gender results">: </span>
+            <span class="text_Gender results">Female</span>
+            <br />
+          </div>
+          <div class="line_Breed">
+            <span class="column_Breed  columnName_Breed  results">Breed</span><span class="ellipsis ellipsis_Breed results">: </span>
+            <span class="text_Breed results">Breed information is not provided by this shelter mix</span>
+            <br />
+          </div>
+          <div class="line_Animaltype">
+            <span class="column_Animaltype  columnName_Animaltype  results">Animal type</span><span class="ellipsis ellipsis_Animaltype results">: </span>
+            <span class="text_Animaltype results">Dog</span>
+            <br />
+          </div>
+          <div class="line_Age">
+            <span class="column_Age  columnName_Age  results">Age</span><span class="ellipsis ellipsis_Age results">: </span>
+            <span class="text_Age results">8 weeks old</span>
+            <br />
+          </div>
+          <div class="line_Broughttotheshelter">
+            <span class="column_Broughttotheshelter  columnName_Broughttotheshelter  results">Brought to the shelter</span><span class="ellipsis ellipsis_Broughttotheshelter results">: </span>
+            <span class="text_Broughttotheshelter results">2026.01.12</span>
+            <br />
+          </div>
+          <div class="line_Locatedat">
+            <span class="column_Locatedat  columnName_Locatedat  results">Located at</span><span class="ellipsis ellipsis_Locatedat results">: </span>
+            <span class="text_Locatedat results">Quuxville Humane Society - Quuxville Humane Society</span>
+            <br />
+          </div>
+          <div class="line_ViewType">
+            <span class="column_ViewType  columnName_ViewType  results">ViewType</span><span class="ellipsis ellipsis_ViewType results">: </span>
+            <span class="text_ViewType results">adopt</span>
+            <br />
+          </div>
+        </div>
+        <div class="gridResult"  tabindex="0" id="Result_90000003" onclick="Details('PP0000', 'PP0000', '90000003')">
+          <img src="/Content/Images/No_pic_t.jpg" alt="Image_90000003" id="AnimalImage_90000003" onerror="this.src='/Content/Images/No_pic_t.jpg';this.onerror='';" loading="lazy"/>
+          <br />
+          <div class="line_Name">
+            <span class="column_Name  columnName_Name  results">Name</span><span class="ellipsis ellipsis_Name results">: </span>
+            <span class="text_Name results">Florp (90000003)</span>
+            <br />
+          </div>
+          <div class="line_Gender">
+            <span class="column_Gender  columnName_Gender  results">Gender</span><span class="ellipsis ellipsis_Gender results">: </span>
+            <span class="text_Gender results">Female</span>
+            <br />
+          </div>
+          <div class="line_Breed">
+            <span class="column_Breed  columnName_Breed  results">Breed</span><span class="ellipsis ellipsis_Breed results">: </span>
+            <span class="text_Breed results">Zorbulon Terrier and Quux Hound</span>
+            <br />
+          </div>
+          <div class="line_Animaltype">
+            <span class="column_Animaltype  columnName_Animaltype  results">Animal type</span><span class="ellipsis ellipsis_Animaltype results">: </span>
+            <span class="text_Animaltype results">Dog</span>
+            <br />
+          </div>
+          <div class="line_Age">
+            <span class="column_Age  columnName_Age  results">Age</span><span class="ellipsis ellipsis_Age results">: </span>
+            <span class="text_Age results">9 years old</span>
+            <br />
+          </div>
+          <div class="line_Broughttotheshelter">
+            <span class="column_Broughttotheshelter  columnName_Broughttotheshelter  results">Brought to the shelter</span><span class="ellipsis ellipsis_Broughttotheshelter results">: </span>
+            <span class="text_Broughttotheshelter results">2026.01.02</span>
+            <br />
+          </div>
+          <div class="line_Locatedat">
+            <span class="column_Locatedat  columnName_Locatedat  results">Located at</span><span class="ellipsis ellipsis_Locatedat results">: </span>
+            <span class="text_Locatedat results">Quuxville Humane Society - Quuxville Humane Society</span>
+            <br />
+          </div>
+          <div class="line_ViewType">
+            <span class="column_ViewType  columnName_ViewType  results">ViewType</span><span class="ellipsis ellipsis_ViewType results">: </span>
+            <span class="text_ViewType results">adopt</span>
+            <br />
+          </div>
+        </div>
+        <div class="gridResult"  tabindex="0" id="Result_90000004" onclick="Details('PP0000', 'PP0000', '90000004')">
+          <img src="https://g.petango.com/photos/0000/00000000-0000-4000-8000-000000000004.jpg" alt="Image_90000004" id="AnimalImage_90000004" onerror="this.src='/Content/Images/No_pic_t.jpg';this.onerror='';" loading="lazy"/>
+          <br />
+          <div class="line_Name">
+            <span class="column_Name  columnName_Name  results">Name</span><span class="ellipsis ellipsis_Name results">: </span>
+            <span class="text_Name results">Blorp (90000004)</span>
+            <br />
+          </div>
+          <div class="line_Gender">
+            <span class="column_Gender  columnName_Gender  results">Gender</span><span class="ellipsis ellipsis_Gender results">: </span>
+            <span class="text_Gender results">Male</span>
+            <br />
+          </div>
+          <div class="line_Breed">
+            <span class="column_Breed  columnName_Breed  results">Breed</span><span class="ellipsis ellipsis_Breed results">: </span>
+            <span class="text_Breed results">Domestic Shorthair mix</span>
+            <br />
+          </div>
+          <div class="line_Animaltype">
+            <span class="column_Animaltype  columnName_Animaltype  results">Animal type</span><span class="ellipsis ellipsis_Animaltype results">: </span>
+            <span class="text_Animaltype results">Cat</span>
+            <br />
+          </div>
+          <div class="line_Age">
+            <span class="column_Age  columnName_Age  results">Age</span><span class="ellipsis ellipsis_Age results">: </span>
+            <span class="text_Age results">4 years old</span>
+            <br />
+          </div>
+          <div class="line_Broughttotheshelter">
+            <span class="column_Broughttotheshelter  columnName_Broughttotheshelter  results">Brought to the shelter</span><span class="ellipsis ellipsis_Broughttotheshelter results">: </span>
+            <span class="text_Broughttotheshelter results">2026.01.05</span>
+            <br />
+          </div>
+          <div class="line_Locatedat">
+            <span class="column_Locatedat  columnName_Locatedat  results">Located at</span><span class="ellipsis ellipsis_Locatedat results">: </span>
+            <span class="text_Locatedat results">Quuxville Humane Society - Quuxville Humane Society</span>
+            <br />
+          </div>
+          <div class="line_ViewType">
+            <span class="column_ViewType  columnName_ViewType  results">ViewType</span><span class="ellipsis ellipsis_ViewType results">: </span>
+            <span class="text_ViewType results">adopt</span>
+            <br />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -63,7 +63,7 @@ The 10 largest cities outside Minneapolis are taken from the 2020 census: Saint 
 
 | Platform | Robots (on 2026-11-26 unless dated) | Minnesota shelters seen using it |
 | --- | --- | --- |
-| 24PetConnect | No file; terms allow personal, non-commercial use | Minneapolis Animal Care and Control (its strays and the found and lost reports filed with it). No other Minnesota agency's list was found from its public pages on 2026-12-11 (#31). |
+| 24PetConnect | No file; terms allow personal, non-commercial use | Minneapolis Animal Care and Control (its strays, its adoptable dogs and the found and lost reports filed with it). No other Minnesota agency's list was found from its public pages on 2026-12-11; on 2026-12-19 eight more shelters' own pages were found and are read (#31, the last section here). |
 | PetHarbor | Disallows everything for the generic agent | None confirmed. Not readable automatically. |
 | Shelterluv | Allows everything but `/admin/` | Wadena County Humane Society (its stray list) and Tri-County Humane Society in St. Cloud (its adoption pages, where strays are labelled), both as embeds; Pope County Humane Society (report forms); Scruffy Tails, Redwood Area Animal Shelter and the Humane Society of Freeborn County (adoptables). Terms read on 2026-12-11: they forbid reaching content by means other than the ones Shelterluv provides, so it is not read. Its API needs a key from a shelter's own account; no public feed is documented. |
 | Petango (PetPoint's web service, `ws.petango.com`) | No file (404), read on 2026-12-11 | Bloomington's animal shelter (the animals impounded, also for Richfield, Eden Prairie and the airport police), the Humane Society of Otter Tail County, Lakes Area Humane Society, Paws and Claws Humane Society and the Babinski Foundation: each frames or links a list of strays or found animals, and two also a list of lost reports. The list pages carry no terms, but `www.petango.com` redirects to PetPlace, whose terms forbid robots without written permission, so it is not read. The service is a shelter's own export of its list; no public feed is documented. |
@@ -170,3 +170,58 @@ What changed in the matcher:
 - **Colour by its share.** Any one shared colour used to count as the whole colour agreeing, so once strays carried colours the other pairs climbed back to 616. A colour now earns the share of the shorter description the other one answers: all of it for "black" against "black and white", half for "black and white" against "black and tan".
 
 What is still thin: the other listings banded strong went up, from 2.0 to 2.4 a search. They are dogs of the same breed family, colour, size and sex, taken in in the same town in the same weeks, and the trial's shelter takes in many alike. A dog of a "mixed breed" with no colour given still reaches possible on place, time, size and sex.
+
+## Checked on 2026-12-19: the other shelters on 24PetConnect (#31)
+
+A search by hand on 2026-12-17 had found about a dozen more shelters on the site, each known by a shelter code. This pass asked whether each has a plain list page, as Minneapolis's lists are, and built a collector for the ones that do.
+
+### How it was checked
+
+- The site's robots file, its terms and then each page were asked for once, at least ten seconds apart, with Jill and Seek's own User-Agent. No form was sent, no account was made and nobody was contacted.
+- **Robots:** still no file (404).
+- **Terms:** the PDF every page links, read in full again, is as it was on 2026-12-11: last revised April 2017, personal and non-commercial downloading allowed, written consent for public or commercial reuse, no use that could damage or impair the site, and nothing against automated reading. It names Pethealth as the site's owner and operator and calls itself, with a privacy policy and an acceptable use policy the site does not link, the entire agreement for the site's use.
+- **PetPlace's name is on the site now.** The pages carry PetPlace's name beside the site's own, and link to it. PetPlace's terms (last updated 2023-09-16, read in full in a browser) forbid robots and data mining without written permission on the sites its owner operates, of which they name only PetPlace.com. 24petconnect.com does not link those terms, and links its own. So its own terms are the ones kept here, as they were for Minneapolis's lists. This is a judgment, and it is the owner's to overrule: Petango, which has no terms of its own and whose home page is PetPlace's, was read as a no on 2026-12-11 for PetPlace's terms. #31 has the question.
+
+### What the site has
+
+- **Lists with a name of their own** (`/MACCStrayPets`) were found only for Minneapolis. A name the site does not know answers like an empty list ("Animals: 0 - 0 of 0"), with no error, so a list's name can't be found by trying: one guess was made, and no more.
+- **Every shelter has a page at its shelter code**, as in `/PP0000?at=DOG`. It is the same grid as Minneapolis's lists, 30 cards to a page under the same count line, and the same reader reads it.
+- **That page is the site's "adopt" view**, the dogs the shelter shows for adoption. A card gives a name, a sex, breed words, an age, the day the dog came in and the shelter, and no colour, weight or place. Its photo is kept on petango.com.
+- **A shelter's found animals are not on its page.** They show only in the site-wide search, which is a script's request and has no address of its own. Opened once by hand in a browser, outside the collectors, a "found" search near the metro listed 97 animals: 55 of Minneapolis's, 24 of Bloomington's animal control, 13 at two Animal Humane Society sites, one at Crossroads and four of the public's reports. Bloomington's own page held none of its 24.
+- **A dog's own page** is `/<code>/Details/<code>/<number>` from a shelter's page, and `/DetailsMain/<code>/<number>` from the search. One was asked for, once: the fetcher took it for a bot check (the page loads a captcha script, as Minneapolis's dog pages do) and it was not asked for again. No collector asks for these pages.
+
+### What each shelter's page held
+
+| Shelter | Code | Dogs on the day | Outcome |
+| --- | --- | --- | --- |
+| Crossroads Animal Shelter, Buffalo | PP6083 | 2 | Read: `crossroads-adoptable` |
+| The Humane Society of Kandiyohi County, Willmar | PP25 | 9 | Read: `kandiyohi-humane-adoptable` |
+| Paws and Claws Humane Society, Rochester | PP3022 | 49, on two pages | Read: `paws-and-claws-rochester-adoptable` |
+| Paws and Claws Rescue and Resort, Hackensack | PP5960 | 10 | Read: `paws-and-claws-hackensack-adoptable` |
+| The Babinski Foundation, Pequot Lakes | PP5754 | 38, on two pages | Read: `babinski-adoptable` |
+| Headwaters Animal Shelter, Park Rapids | PP648 | 12 | Read: `headwaters-adoptable` |
+| Humane Society of Burnett County, Webster, Wisconsin | PP932 | 12 | Read: `burnett-county-adoptable` |
+| Sioux Falls Area Humane Society, South Dakota | PP1956 | 31, on two pages | Read: `sioux-falls-adoptable` |
+| Sioux Falls Area Humane Society, its second code | PP1957 | 0, of any animal | Not read: an empty page |
+| Lakes Area Humane Society, Alexandria | PP6312 | 0, of any animal | Not read: an empty page |
+| Bloomington's animal control | PP19940 | 0, of any animal | Not read: its animals show only in the search |
+| Animal Humane Society (Coon Rapids, Golden Valley, Woodbury) | PP1459, PP1460, PP1462 | Not asked for | The owner's decision (#31): its own site's robots file refuses AI agents by name |
+| Eau Claire's humane association, Wisconsin | PP179 | Not asked for | Left out: its own site refused a read |
+
+### What is read, and how
+
+- **Eight more lists**, one collector each on the shared reader (`packages/sources/src/collectors/shelter-pages.ts`), each read whole at most once an hour. A "no" on any list of the site stops all twelve.
+- **A dog's kind** is `shelter-stray` only when its card says "stray" (one shelter names a dog in its hold by the town and the day), and `unknown` otherwise. These are the dogs a shelter offers for adoption: a lost dog can be among them once its hold has ended, which is why they are worth pairing.
+- **A dog's place** is its shelter's county, at county precision: the card does not say where the dog was found.
+- **No photo.** The photos are on petango.com, which is not read, so no photo address is kept and these dogs have no photo and no photo print. The listing's link opens the dog's page, photo and all, in the owner's browser.
+- **No colour.** The card has none, and the dog's own page is not asked for.
+- **`dogKeyOf`** now reads `/DetailsMain/<code>/<number>` and a shelter's own page as the same dog, so a post a look saves from the search goes into the list's listing of that dog. A page under the public's code (`Public`) never names a dog.
+
+The registry now holds 465 sources: 12 `automatic`, 76 `capture` and 377 `link`.
+
+### Still open
+
+- **Animal Humane Society on 24PetConnect:** the owner's decision, on #31.
+- **Whether PetPlace's terms reach 24petconnect.com:** the owner's to overrule, on #31. A written answer from the operator would settle it, and the same letter could ask about the Petango lists.
+- **A shelter's found animals,** Bloomington's among them: only the site-wide search shows them. Reading it means sending a script's request, which stays outside what the collectors do unless the owner decides otherwise.
+- **Colours for these dogs:** each dog's own page would give them, as it does for Minneapolis's strays. The one page asked for was not read, so this waits on a second look at that page.
