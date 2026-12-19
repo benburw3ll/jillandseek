@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listingOfPost, postKey, SAVED_POSTS_SOURCE, SavedPostInput } from './post.ts'
+import { listingOfPost, postKey, SAVED_POSTS_SOURCE, SavedPostInput, traitsInSavedWords } from './post.ts'
 
 // Made-up posts with links on example domains.
 
@@ -57,5 +57,21 @@ describe('a saved post as a listing', () => {
     })
     expect(p?.candidate.traits?.colors).toEqual(['black', 'white'])
     expect(p?.reunited).toBe(true)
+  })
+
+  it('reads the breed and the colour back from the words a post noted under its labels (#31)', () => {
+    const p = made({
+      link: 'https://board.example.org/p/7',
+      extra: 'Brought in on Monday.',
+      breed: 'Beagle mix',
+      color: 'Black with white chest, red collar',
+      marks: 'notch in the left ear',
+    })
+    const words = p?.candidate.text ?? ''
+    expect(traitsInSavedWords(words, NOW)).toEqual({ breeds: ['beagle mix'], colors: ['black', 'white'] })
+    // A later save's line comes after an earlier one's, and counts.
+    expect(traitsInSavedWords(`${words}\nColour: tan`, NOW).colors).toEqual(['tan'])
+    // Words that name neither under a label give neither: nothing is guessed from the rest.
+    expect(traitsInSavedWords('A black dog.\nMarks: notch in the left ear', NOW)).toEqual({ breeds: [], colors: [] })
   })
 })

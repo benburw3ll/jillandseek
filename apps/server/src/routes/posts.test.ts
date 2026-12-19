@@ -331,6 +331,51 @@ describe('saved posts', () => {
     expect(again.searched).toBe(false)
   })
 
+  it('gives a list listing what its card leaves out and its post knew: breed, colour, a stray (#31)', async () => {
+    const s = setup()
+    const link = 'https://strays.example.com/animal/S-9'
+    // A card as a shelter's own page gives it: no breed, no colour, and no word on how the dog came in.
+    const bare = (colors: string[] = []) =>
+      stray('S-9', { kind: 'unknown', traits: { breeds: [], colors, size: 'large', sex: 'male', age: 'adult' } })
+    const strayId = s.store.repo.upsertListing(bare(), T0).id
+    const listing = () => s.store.repo.getListing(strayId)
+    const paired = async () => (await s.pairs()).items.map((i) => i.listing.id)
+    const held = async () =>
+      ((await (await s.send('GET', '/api/pairs?by=held')).json()) as HeldPairList).rows.map((r) => r.held.listing.id)
+    // Bare, it is no lost post's likely pair and nobody's held dog.
+    await s.save([lostLine])
+    expect(await paired()).toEqual([])
+    expect(await held()).toEqual([])
+
+    const post: SavedPostBody = {
+      key: 'zb-9',
+      link,
+      kind: 'shelter-stray',
+      breed: 'Lab mix',
+      color: 'black, red collar',
+    }
+    expect((await s.save([post])).results[0]).toMatchObject({ outcome: 'merged', id: strayId, kind: 'shelter-stray' })
+    expect(listing()).toMatchObject({
+      kind: 'shelter-stray',
+      traits: { breeds: ['lab mix'], colors: ['black'], sex: 'male' },
+    })
+    expect(s.store.repo.listListings({ kind: 'shelter-stray' }).items.map((l) => l.id)).toEqual([strayId])
+    expect(await paired()).toEqual([strayId])
+    expect(await held()).toEqual([strayId])
+
+    // The next read of the list names none of it, and takes none of it away.
+    s.store.repo.upsertListing(bare(), T0)
+    expect(listing()).toMatchObject({ kind: 'shelter-stray', traits: { breeds: ['lab mix'], colors: ['black'] } })
+    // A card that names its own colour is believed over the post.
+    s.store.repo.upsertListing(bare(['tan']), T0)
+    expect(listing()?.traits).toMatchObject({ breeds: ['lab mix'], colors: ['tan'] })
+
+    // Taking the post out takes what it knew with its words.
+    s.store.repo.upsertListing(bare(), T0)
+    expect((await s.send('DELETE', `/api/posts/${strayId}`)).status).toBe(204)
+    expect(listing()).toMatchObject({ kind: 'unknown', traits: { breeds: [], colors: [] } })
+  })
+
   it("never marks a pound's stray reunited for a post, and takes a merged post back", async () => {
     const s = setup()
     const link = 'https://strays.example.com/animal/S-7'

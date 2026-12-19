@@ -1,0 +1,12 @@
+-- What a saved post said a list's dog is (#31). A migration runs in one transaction: no BEGIN or COMMIT.
+--
+-- A post that goes into a listing a list read (#101) leaves its words there, apart from the
+-- list's own (`saved_words`). Its kind was dropped. So a dog a look saw among a shelter's found
+-- animals read as `unknown` once the shelter's adoptable page held it, since that page's card
+-- doesn't say how the dog came in.
+--
+-- `saved_kind` keeps the post's kind beside its words, when the post names one. The list's own
+-- `kind` is untouched, and every read of the list replaces it. A listing reads as a shelter stray
+-- when its list says `unknown` and its post said `shelter-stray`; any other kind a post gave is
+-- kept and changes nothing. It leaves with the post's words.
+ALTER TABLE listings ADD COLUMN saved_kind TEXT;

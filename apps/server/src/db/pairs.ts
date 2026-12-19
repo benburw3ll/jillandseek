@@ -19,7 +19,7 @@ import {
   type VerdictCounts,
   verdictRank,
 } from '@jillandseek/core'
-import { listingFromRow } from './listings.ts'
+import { KIND_SQL, listingFromRow } from './listings.ts'
 import { foldSavedCopies, resolveSameAs, sameDogOf } from './posts.ts'
 import { json, type Row, transaction } from './rows.ts'
 import { verdictsOf } from './verdicts.ts'
@@ -55,9 +55,8 @@ export type PairListOptions = { crossSite?: boolean; ruledOut?: boolean; page?: 
 /** What `listHeldPairs` is asked for: see there. */
 export type HeldListOptions = { ruledOut?: boolean; page?: number; dog?: number }
 
-/** The listings that may be held dogs (#105): `heldOf` reads which are. */
-const MAY_BE_HELD =
-  "kind IN ('shelter-stray', 'found') AND gone_at IS NULL AND reunited_at IS NULL AND species != 'other'"
+/** The listings that may be held dogs (#105): `heldOf` reads which are, by the kind a listing reads as. */
+const MAY_BE_HELD = `${KIND_SQL} IN ('shelter-stray', 'found') AND gone_at IS NULL AND reunited_at IS NULL AND species != 'other'`
 
 /**
  * One page of `groups`, `per` to a page: the page that holds the group at `holding` when it is

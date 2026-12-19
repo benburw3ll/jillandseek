@@ -10,6 +10,7 @@ import {
   type Page,
   placeOf,
   Traits,
+  traitsInSavedWords,
 } from '@jillandseek/core'
 import { foldInto } from './fold.ts'
 import { json, type Row, transaction } from './rows.ts'
@@ -32,13 +33,46 @@ function photosOf(row: Row): unknown {
   return Array.isArray(own) && own.length === 0 && typeof row.adoptable_photo === 'string' ? [row.adoptable_photo] : own
 }
 
+/**
+ * A listing's kind: its list's own, or `shelter-stray` where the list says `unknown` and a saved
+ * post of the same dog said it came in as a stray (`saved_kind`, #31). A list's card that names a
+ * kind is believed over the post, and no post makes a list's dog a lost one.
+ */
+const kindOf = (row: Row): unknown =>
+  row.kind === 'unknown' && row.saved_kind === 'shelter-stray' ? 'shelter-stray' : row.kind
+
+/** `kindOf` in SQL, for the queries that pick listings by kind. */
+export const KIND_SQL =
+  "(CASE WHEN kind = 'unknown' AND saved_kind = 'shelter-stray' THEN 'shelter-stray' ELSE kind END)"
+
+/**
+ * A listing's traits: its source's own, and where its card names no breed or no colour, the ones a
+ * saved post of the same dog noted (#31). They are read from the post's words each time, never
+ * stored: a read of the list can't wipe them, a card that names its own wins, and they leave with
+ * the post's words.
+ */
+function traitsOf(row: Row): unknown {
+  const own = json(row.traits)
+  if (typeof row.saved_words !== 'string' || row.saved_words === '') return own
+  const traits = Traits.safeParse(own)
+  if (!traits.success || (traits.data.breeds.length > 0 && traits.data.colors.length > 0)) return own
+  const savedAt = Instant.safeParse(row.saved_seen_at ?? row.last_seen_at)
+  if (!savedAt.success) return own
+  const noted = traitsInSavedWords(row.saved_words, savedAt.data)
+  return {
+    ...traits.data,
+    breeds: traits.data.breeds.length > 0 ? traits.data.breeds : noted.breeds,
+    colors: traits.data.colors.length > 0 ? traits.data.colors : noted.colors,
+  }
+}
+
 export function listingFromRow(row: Row): Listing {
   return Listing.parse({
     id: row.id,
     sourceId: row.source_id,
     sourceKey: row.source_key,
     url: row.url,
-    kind: row.kind,
+    kind: kindOf(row),
     species: row.species,
     postedAt: row.posted_at,
     firstSeenAt: row.first_seen_at,
@@ -55,7 +89,7 @@ export function listingFromRow(row: Row): Listing {
     lat: row.lat,
     lon: row.lon,
     placePrecision: row.place_precision,
-    traits: json(row.traits),
+    traits: traitsOf(row),
     text: wordsOf(row),
     photoUrls: photosOf(row),
     contact: row.contact,
@@ -175,6 +209,7 @@ export function listingsRepository(db: DatabaseSync) {
       `UPDATE listings SET adoptable_since = COALESCE(adoptable_since, :since),
          adoptable_seen_at = COALESCE(adoptable_seen_at, :seen), adoptable_pending = COALESCE(adoptable_pending, :pending),
          adoptable_photo = COALESCE(adoptable_photo, :photo), saved_words = COALESCE(saved_words, :words),
+         saved_kind = COALESCE(saved_kind, :savedKind),
          saved_seen_at = COALESCE(saved_seen_at, :savedAt), post_key = COALESCE(post_key, :postKey),
          same_as_key = COALESCE(same_as_key, :sameAsKey),
          same_as_id = CASE WHEN :sameAsId = :to THEN same_as_id ELSE COALESCE(same_as_id, :sameAsId) END
@@ -185,6 +220,7 @@ export function listingsRepository(db: DatabaseSync) {
       pending: from.adoptable_pending ?? null,
       photo: from.adoptable_photo ?? null,
       words: from.saved_words ?? null,
+      savedKind: from.saved_kind ?? null,
       savedAt: from.saved_seen_at ?? null,
       postKey: from.post_key ?? null,
       sameAsKey: from.same_as_key ?? null,
@@ -419,7 +455,7 @@ export function listingsRepository(db: DatabaseSync) {
       const params: Record<string, SQLInputValue> = { limit: q.limit + 1 }
       if (!q.includeGone) where.push('gone_at IS NULL')
       if (q.kind !== undefined) {
-        where.push('kind = :kind')
+        where.push(`${KIND_SQL} = :kind`)
         params.kind = q.kind
       }
       if (q.since !== undefined) {
