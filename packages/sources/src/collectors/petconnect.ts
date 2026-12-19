@@ -10,8 +10,11 @@ import { type FetchedPage, type Fetcher, FetchFailed } from '../fetcher/fetcher.
 // colour, so a stray list also reads each dog's own page once, for the colour words (#33); a
 // report's card gives the colour, and its list never asks for a dog's page. A shelter's adoptable
 // list (#102) shows many of its strays again, under the same animal numbers, with a real photo.
+// A shelter with no list of its own name still has a page at its shelter code, as in `/PP0000`:
+// the dogs it shows for adoption, on the same grid (`shelter-pages.ts`, #31).
 
 const ORIGIN = 'https://24petconnect.com'
+const HOST = new URL(ORIGIN).host
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** The most pages one read asks for: 300 animals. A longer list is read in part, and is not a full read. */
@@ -36,6 +39,14 @@ export type PetConnectList = {
    * lists show is one listing, the stray list's (#102).
    */
   sameAnimalsAs?: string
+  /**
+   * For a shelter's own page, whose cards say nothing of where a dog came from: every dog is put in
+   * the home town's county, at county precision. The shelter holds it there, and nothing says
+   * where in its area it was found.
+   */
+  heldAtHome?: true
+  /** How often the list is read, in minutes, when that is less often than every 30. */
+  everyMinutes?: number
 }
 
 /** A list page's address. The first page has no index; the next ones start after the cards shown so far. */
@@ -112,6 +123,12 @@ const words = (value: string | null): string[] =>
     .filter(Boolean)
     .slice(0, 20)
 
+/**
+ * What a shelter's page puts where the shelter gave no breed ("Breed information is not provided
+ * by this shelter mix"): no breed is known, and the "mix" after it says nothing.
+ */
+const NO_BREED = /^breed information is not provided\b/
+
 /** A place that ends in a town and "Mn", with or without a comma and a ZIP code: the town's name. */
 const ENDS_IN_TOWN = /,\s*([a-z][a-z .'-]*?),?\s+mn(?:\s+\d{5})?$/i
 
@@ -123,7 +140,8 @@ function placeOf(place: string | null, list: PetConnectList): Place {
     const home = named.name === findTown(list.home.town)?.name
     return { town: named.name, county: home ? list.home.county : null }
   }
-  if (list.kind === 'shelter-stray' || list.kind === 'adoptable') return { town: null, county: null }
+  const shelters = list.kind === 'shelter-stray' || list.kind === 'adoptable'
+  if (shelters && list.heldAtHome !== true) return { town: null, county: null }
   const home = findTown(list.home.town)
   if (home === null) return { town: null, county: list.home.county }
   return { town: null, county: list.home.county, lat: home.lat, lon: home.lon, placePrecision: 'county' }
@@ -144,6 +162,20 @@ const cardsOf = (body: string) => parseHtml(body).querySelectorAll('.gridResult'
  * share its address (`recordRead`).
  */
 const NO_PICTURE = /no[-_ ]?(?:image|photo|pic(?:ture)?)|placeholder|default[-_ ]?(?:image|photo|pet|animal)/i
+
+/**
+ * A card's photo address, when the site itself serves it. A shelter's page shows photos kept on
+ * petango.com, whose operator's terms forbid automated reading (the registry says so): the app
+ * never asks for one, so its address is not kept either, and the dog has no photo here.
+ */
+function photoAt(src: string): string | null {
+  try {
+    const photo = new URL(src, ORIGIN)
+    return photo.protocol === 'https:' && photo.host === HOST ? photo.href : null
+  } catch {
+    return null
+  }
+}
 
 /**
  * An adoptable list's card, read by the stray list's shape (#102). Two things on it are guesses,
@@ -184,7 +216,7 @@ export function parsePetConnectList(page: FetchedPage, list: PetConnectList, rea
       ? `${ORIGIN}/${details[1]}/Details/${details[2]}/${details[3]}`
       : petConnectListUrl(list.urlName)
     const src = card.querySelector('img')?.getAttribute('src')
-    const photo = src && !NO_PICTURE.test(src) ? new URL(src, ORIGIN) : null
+    const photo = src && !NO_PICTURE.test(src) ? photoAt(src) : null
     const place = text(card, 'LocationFound') ?? text(card, 'LocationLost')
     const since = text(card, 'DaysSinceFound') ?? text(card, 'DaysSinceLost')
     out.push({
@@ -198,13 +230,13 @@ export function parsePetConnectList(page: FetchedPage, list: PetConnectList, rea
       placeText: place,
       ...placeOf(place, list),
       traits: {
-        breeds: words(text(card, 'Breed')),
+        breeds: words(text(card, 'Breed')).filter((w) => !NO_BREED.test(w)),
         colors: words(text(card, 'Color')),
         size: sizeOf(text(card, 'Weight')),
         sex: sexOf(text(card, 'Gender')),
         age: ageOf(text(card, 'Age')),
       },
-      photoUrls: photo && photo.protocol === 'https:' ? [photo.href] : [],
+      photoUrls: photo === null ? [] : [photo],
     })
   }
   return out
@@ -330,7 +362,7 @@ export function petConnectCollector(list: PetConnectList): Collector {
   return {
     id: list.id,
     sourceId: list.id,
-    minIntervalMinutes: 30,
+    minIntervalMinutes: Math.max(30, list.everyMinutes ?? 30),
     fetchPages: (fetcher) => fetchPetConnectPages(fetcher, list.urlName),
     parse: (page, readAt) => parsePetConnectList(page, list, readAt),
     isFullRead: isFullPetConnectRead,

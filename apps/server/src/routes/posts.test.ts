@@ -515,6 +515,10 @@ describe('saved posts', () => {
     // A post saved later through either list's page goes into it too, and a sameAs by either names it.
     const again = await s.save([{ link: adoptable, kind: 'shelter-stray', marks: 'notch in the left ear' }])
     expect(again.results[0]).toMatchObject({ outcome: 'merged', id: strayId })
+    // The page the site's own search opens names the same dog (#31).
+    const searched = 'https://24petconnect.com/DetailsMain/XMPL/A000001'
+    const third = await s.save([{ link: searched, kind: 'shelter-stray', marks: 'white toes on the back feet' }])
+    expect(third.results[0]).toMatchObject({ outcome: 'merged', id: strayId })
     const named = await s.save([
       { ...lostLine, key: 'zb-9', kind: 'found', link: 'https://other.example.net/f/9', sameAs: adoptable },
     ])

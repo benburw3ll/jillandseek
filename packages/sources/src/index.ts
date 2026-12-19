@@ -3,6 +3,7 @@ import type { Collector } from './collector.ts'
 import { maccAdoptable } from './collectors/macc-adoptable.ts'
 import { maccFound, maccLost } from './collectors/macc-reports.ts'
 import { maccStrays } from './collectors/macc-strays.ts'
+import { shelterPages } from './collectors/shelter-pages.ts'
 
 export const packageName = '@jillandseek/sources'
 
@@ -21,6 +22,7 @@ export {
   petConnectListUrl,
   saysEmptyPetConnectList,
 } from './collectors/petconnect.ts'
+export { SHELTER_PAGE_MINUTES, SHELTER_PAGE_URLS, shelterPages } from './collectors/shelter-pages.ts'
 export {
   createFetcher,
   type FetchedImage,
@@ -40,7 +42,7 @@ export { checkRegistry, type RegistryProblem } from './registry/check.ts'
 export { registryEntries } from './registry/entries.ts'
 
 /** Every collector Jill and Seek has. */
-export const collectors: readonly Collector[] = [maccStrays, maccFound, maccLost, maccAdoptable]
+export const collectors: readonly Collector[] = [maccStrays, maccFound, maccLost, maccAdoptable, ...shelterPages]
 
 /** The ids of the collectors that exist. */
 export const collectorIds: readonly string[] = collectors.map((c) => c.id)

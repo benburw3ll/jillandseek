@@ -1,6 +1,7 @@
 import { SAVED_POSTS_SOURCE, type SourceEntryInput } from '@jillandseek/core'
 import { CHECKED_ON, checked20261211, holderNotes } from './checked-2026-12-11.ts'
 import { CHECKED_ON_20261216, ownAddress20261216, siteCheckOf } from './checked-2026-12-16.ts'
+import { petConnectNotes20261219, shelterPages20261219 } from './checked-2026-12-19.ts'
 import { found20261127 } from './found-2026-11-27.ts'
 
 // The registry: every source Jill and Seek knows about, read or not (ADR-0002 point 6). Each entry
@@ -113,6 +114,10 @@ const entries: SourceEntryInput[] = [
     notes:
       "Many of its dogs are strays still in their hold, under the same animal numbers as on the stray list: such a dog stays the stray list's one listing, which gains this list's photo and says an adopter may be waiting. A dog only here is a stray only when its card says so, and otherwise of unknown kind.",
   },
+
+  // The other shelters on 24PetConnect whose own page held dogs on 2026-12-19 (#31).
+  ...shelterPages20261219,
+
   {
     id: 'animal-humane-society',
     name: 'Animal Humane Society',
@@ -342,4 +347,10 @@ function withSiteCheck(found: SourceEntryInput): SourceEntryInput {
   return { ...entry, checkNote, checkedOn: CHECKED_ON_20261216 }
 }
 
-export const registryEntries: SourceEntryInput[] = entries.map(withCheck).map(withSiteCheck)
+/** An entry with the line the check of 2026-12-19 added about its shelter's page on 24PetConnect (#31). */
+function withPetConnectNote(entry: SourceEntryInput): SourceEntryInput {
+  const note = petConnectNotes20261219[entry.id]
+  return note === undefined ? entry : { ...entry, notes: [entry.notes, note].filter(Boolean).join(' ') }
+}
+
+export const registryEntries: SourceEntryInput[] = entries.map(withCheck).map(withSiteCheck).map(withPetConnectNote)
