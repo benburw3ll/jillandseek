@@ -262,6 +262,27 @@ function textOf(p: SavedPostInput): string | null {
   return lines.length === 0 ? null : lines.join('\n').slice(0, 20_000)
 }
 
+/**
+ * The breed and the colour a saved post noted under its labels (`textOf`'s "Breed:" and "Colour:"
+ * lines), read as the fields were when it was saved, at `savedAt`. A list's listing that a post
+ * went into keeps the post's words apart from its own, and where its card names no breed or no
+ * colour it takes the post's (ADR-0009 point 3, #31). The last such line counts: the saver's own
+ * field comes after the post's words, and a later save's after an earlier one's.
+ */
+export function traitsInSavedWords(words: string, savedAt: Instant): Pick<Traits, 'breeds' | 'colors'> {
+  const lines = words.split('\n').map((line) => line.trim())
+  const field = (label: string): string | null => {
+    const line = lines.findLast((l) => l.startsWith(`${label}: `))
+    return line === undefined ? null : line.slice(label.length + 2)
+  }
+  const breed = field('Breed')
+  const colour = field('Colour')
+  return {
+    breeds: breed === null ? [] : breedWordsOf(breed, savedAt),
+    colors: colour === null ? [] : colorWordsOf(colour, savedAt),
+  }
+}
+
 /** A day as the moment a listing stores: noon UTC, as the collectors store a day. */
 export const noonOf = (day: CalendarDate): Instant => `${day}T12:00:00.000Z`
 

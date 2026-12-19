@@ -15,7 +15,7 @@ import {
 } from '@jillandseek/core'
 import { z } from 'zod'
 import { foldInto, keepWhatStays } from './fold.ts'
-import { listingFromRow, listingsRepository } from './listings.ts'
+import { KIND_SQL, listingFromRow, listingsRepository } from './listings.ts'
 import { type Row, transaction } from './rows.ts'
 
 // Saved posts (ADR-0009): posts the owner pasted in, or a look saved, stored as listings of the
@@ -169,6 +169,9 @@ function keepSameAs(db: DatabaseSync, id: number, sameAs: string | null): boolea
   return Number(set.changes) > 0
 }
 
+/** A post's kind as it is kept beside its words in a list's listing (`saved_kind`): null when it names none. */
+const savedKindOf = (kind: unknown): string | null => (typeof kind === 'string' && kind !== 'unknown' ? kind : null)
+
 /**
  * Folds a saved post's own listing into the listing a list read of the same dog, and deletes it:
  * whatever named it names that listing now, and its verdicts and print go with it (`foldInto`).
@@ -192,7 +195,7 @@ function foldCopy(db: DatabaseSync, copyId: number, heldId: number): void {
 export function foldSavedCopies(db: DatabaseSync): number {
   const rows = db
     .prepare(
-      'SELECT id, url, source_id, post_key, text, saved_words, saved_seen_at, last_seen_at, reunited_at FROM listings ORDER BY id',
+      'SELECT id, url, source_id, kind, post_key, text, saved_words, saved_seen_at, last_seen_at, reunited_at FROM listings ORDER BY id',
     )
     .all() as Row[]
   const dogs = new Map<string, Row[]>()
@@ -219,8 +222,9 @@ export function foldSavedCopies(db: DatabaseSync): number {
         .sort()
         .at(-1)
       db.prepare(
-        'UPDATE listings SET saved_words = ?, saved_seen_at = ?, post_key = COALESCE(post_key, ?) WHERE id = ?',
-      ).run(words, seen ?? null, copy.post_key ?? null, to)
+        `UPDATE listings SET saved_words = ?, saved_seen_at = ?, post_key = COALESCE(post_key, ?),
+           saved_kind = COALESCE(saved_kind, ?) WHERE id = ?`,
+      ).run(words, seen ?? null, copy.post_key ?? null, savedKindOf(copy.kind), to)
       foldCopy(db, Number(copy.id), to)
     }
     return folds.length
@@ -229,7 +233,7 @@ export function foldSavedCopies(db: DatabaseSync): number {
 
 /** What taking a post out of a listing a list read clears: all a saved post put there. */
 export const TAKE_OUT =
-  'saved_words = NULL, saved_seen_at = NULL, post_key = NULL, same_as_key = NULL, same_as_id = NULL'
+  'saved_words = NULL, saved_kind = NULL, saved_seen_at = NULL, post_key = NULL, same_as_key = NULL, same_as_id = NULL'
 
 const refused = (code: string, fields: string[] = []): SavedPostResult => ({
   outcome: 'refused',
@@ -324,6 +328,11 @@ export function postsRepository(db: DatabaseSync) {
       db.prepare('UPDATE listings SET saved_words = ? WHERE id = ?').run(words, heldId)
       changed = true
     }
+    // The post's kind is kept beside its words: the list's own kind is the list's to give (#31).
+    const kinded = db
+      .prepare('UPDATE listings SET saved_kind = :kind WHERE id = :id AND saved_kind IS NOT :kind')
+      .run({ kind: savedKindOf(made.candidate.kind), id: heldId })
+    if (Number(kinded.changes) > 0) changed = true
     db.prepare('UPDATE listings SET saved_seen_at = ? WHERE id = ?').run(now, heldId)
     const keyed = db
       .prepare('UPDATE listings SET post_key = ? WHERE id = ? AND post_key IS NULL')
@@ -462,7 +471,7 @@ export function postsRepository(db: DatabaseSync) {
         `SELECT m.dog_id, m.band, m.set_aside_reason FROM matches m JOIN dogs d ON d.id = m.dog_id
          WHERE m.listing_id = ? AND d.status = 'missing' ORDER BY m.score DESC, m.dog_id`,
       )
-      const kinds = db.prepare('SELECT kind FROM listings WHERE id = ?')
+      const kinds = db.prepare(`SELECT ${KIND_SQL} AS kind FROM listings WHERE id = ?`)
       return results.map((r) => {
         if (r.id === null) return r
         const kind = ListingKind.parse((kinds.get(r.id) as Row).kind)

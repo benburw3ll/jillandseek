@@ -15,6 +15,7 @@ export {
   SavePostsResult,
   sameAsKey,
   shapesOf,
+  traitsInSavedWords,
 } from './post.ts'
 export {
   ageOfField,

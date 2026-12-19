@@ -6,7 +6,7 @@ A look ([ADR-0010](adr/0010-looks.md)) writes what it saw as a file of saved pos
 
 - `link` is the post: the post's own page, or the page it was seen on. Tracking parameters and the part after `#` are left out, so a shared link and a plain one are the same post.
 - `key` tells posts apart only when one page holds several. A post with a key and one without at the same link are one post while the link holds one post; two keys at one link are two posts. Keep a post's key the same from one look to the next.
-- A post whose link a list the app reads already holds goes into that listing (the save counts it `merged`), unless the link holds several posts.
+- A post whose link a list the app reads already holds goes into that listing (the save counts it `merged`), unless the link holds several posts. Where the list's own card names no colour or no breed, the listing takes the post's `color` and `breed`, and where it doesn't say how the dog came in, a post of kind `shelter-stray` makes the listing one. A card that says its own is believed over the post.
 - `sameAs` names an older record of the same dog: its key, its link, or its link with the key after a `#`. It is linked once that record is held, whatever the order of the file. A key is a page's own, so a key that posts on two pages carry names neither, and a link several posts share names none: name such a post by its link and key.
 
 ## What each field takes
